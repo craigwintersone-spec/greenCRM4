@@ -1656,6 +1656,7 @@ const _DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessing
 
 // ── the page: tabs, the details drawer, the full-screen bid ──
 const _BD_LANE_SHORT = { 'Government, UKSPF and councils': 'Councils & government', 'Trusts, foundations and the Lottery': 'Trusts & Lottery', 'Corporate and environmental funders': 'Companies', 'Funders of groups like you': 'Funded groups like you', 'Local funders and public pots': 'Local', 'Public contracts': 'Public contracts' };
+let _bdRunNote = null;      // why a search came back empty: { failed, of, err } — so "nothing found" is never shown for "the search didn't run"
 let _bdItems = [], _bdRemoved = [], _bdFilter = '', _bdSort = 'fit', _bdShowAll = false, _bdShowHidden = false, _bdSearching = false, _bdLastAt = '', _bdSavedAt = 0;
 const _BD_STEPS = ['Funder', 'Questions', 'Answers', 'Gaps', 'Download'];
 let _bdStep = 0;
@@ -1851,7 +1852,12 @@ function bdRenderOpps() {
   const nHidden = _bdItems.length - _bdItems.filter(o => !hidden.has(_bdKey(o))).length;
   bdCount('opps', _bdItems.filter(o => !hidden.has(_bdKey(o))).length);
   if (!_bdItems.length) {
-    el.innerHTML = _bdSearching ? '' : (_bdLastAt === 'none' ? '<div class="bd-empty" style="margin-top:16px"><b>No matches this time</b>Try again, or type a funder you have in mind in the box above and search for that.</div>' : '');
+    const n = _bdRunNote;
+    el.innerHTML = _bdSearching ? '' : _bdLastAt !== 'none' ? ''
+      : _bdRemoved.length ? '<div class="bd-empty" style="margin-top:16px"><b>Everything found was taken off after checking the funders\' pages</b>' + _bdRemoved.length + ' looked closed or not open to you. Try again, or name a funder in the box above.</div>' +
+          '<div style="margin-top:10px">' + _bdRemoved.map(o => '<div style="font-size:12.5px;color:var(--txt2);margin:6px 0 0 4px">' + escapeHTML(o.funder || o.programme || '') + (o.programme && o.funder ? ' — ' + escapeHTML(o.programme) : '') + ': ' + escapeHTML(o.removedWhy || '') + '</div>').join('') + '</div>'
+      : n && (n.err || n.failed) ? '<div class="bd-empty" style="margin-top:16px"><b>The search couldn\'t run just now</b>' + (n.failed ? n.failed + ' of ' + n.of + ' searches didn\'t come back. ' : '') + 'Nothing is wrong with your details. Wait a minute and try again.' + (n.err ? '<div style="font-size:12px;color:var(--txt3);margin-top:6px">What came back: ' + escapeHTML(String(n.err).slice(0, 200)) + '</div>' : '') + '</div>'
+      : '<div class="bd-empty" style="margin-top:16px"><b>No matches this time</b>Try again, or type a funder you have in mind in the box above and search for that.</div>';
     return;
   }
   const lanes = Object.keys(_BD_LANE_SHORT).filter(l => visible.some(o => o.lane === l));
@@ -1975,8 +1981,9 @@ function bdInit() {
 async function runBDResearch() {
   if (_bdSearching) return;
   if (!(($('bd-area') || {}).value || '').trim()) { bdDetails(true); return; }
-  _bdSearching = true;
+  _bdSearching = true; _bdRunNote = null;
   try { await _bdResearch(); }
+  catch (e) { console.error('[find funding]', e); _bdRunNote = Object.assign(_bdRunNote || {}, { err: (e && e.message) || String(e) }); }
   finally {
     _bdSearching = false;
     if (!_bdItems.length) _bdLastAt = 'none';
@@ -2067,6 +2074,7 @@ async function _bdResearch() {
       status[i] = 'done';
     } catch (e) {
       status[i] = 'failed';
+      _bdRunNote = { failed: status.filter(x => x === 'failed').length, of: lanes.length, err: e && e.message === 'AI_PLAN_GATE' ? '' : ((e && e.message) || String(e)) };
       if (e && e.message === 'AI_PLAN_GATE') { res.innerHTML = ''; throw e; }
     }
     paintProgress(); paintList();
@@ -2077,7 +2085,7 @@ async function _bdResearch() {
     if (typeof window.vlBdExtraItems !== 'function') return;
     try { const groups = await window.vlBdExtraItems({ area, what, whatKeys: bdSetupRead().what, size, type }); (groups || []).forEach(g => addItems(g.items, g.lane)); paintProgress(); paintList(); } catch (e) { /* the live searches still stand */ }
   };
-  try { await Promise.all(lanes.map(lane).concat([extra()])); } catch (e) { return; }
+  try { await Promise.all(lanes.map(lane).concat([extra()])); } catch (e) { if (!(e && e.message === 'AI_PLAN_GATE')) { console.error('[find funding]', e); _bdRunNote = Object.assign(_bdRunNote || {}, { err: (e && e.message) || String(e) }); } return; }
   paintProgress(); paintList();
 
   // Check every result on the funder's own page: does it open, is it still open, can this organisation apply?
