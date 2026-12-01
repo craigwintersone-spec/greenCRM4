@@ -1,6 +1,11 @@
 # Vorlana changelog
 Newest first. The Sentinel reads this every morning and logs what shipped in the last 7 days.
 
+## 2026-12-02
+- Find funding, for everyone: amounts are read correctly (a fund offering '£25,000 match funding' no longer shows as billions); each funder sits under the right heading (trusts and Lottery, companies, councils and government); the same fund found by two searches shows once
+- Find funding, for everyone: a firmer check on each funder's own page. Funds that are closed, or only for other areas or other kinds of organisation, are taken off the list with the reason. Every card says whether it was confirmed open, and a 'Worth knowing' line gives the catch (for example 'building work only' or 'you must crowdfund first'). 'Great fit' is only used once the funder's page confirms it is open and you can apply
+- Find funding, for everyone: the best five show first, with the rest one tap away
+
 ## 2026-12-01
 - Templates by charity type (demo account only): a 'Template' button at the bottom of the menu sets Vorlana up for a kind of charity. Seven to pick from, and you can pick more than one: Employment and skills, Drop-in and community, Homelessness and housing support, Food bank and reuse, Youth and families, Volunteer-led group, and Counts only. Each one sets the pages in the menu, the words on screen (for example guests, young people, sessions, grants), the words Vorlana writes in, and what the Dashboard shows. Nothing is deleted: 'Show everything' puts it all back
 - Counts only template (demo account): a Weekly counts page for organisations that hold no records on individuals. Enter each week's numbers under your own headings or upload a CSV, see the last 8 weeks, and have Vorlana write a funder report or trustee update from the numbers alone. The Dashboard says when last week has not been entered

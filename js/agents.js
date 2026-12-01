@@ -1656,7 +1656,7 @@ const _DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessing
 
 // ── the page: tabs, the details drawer, the full-screen bid ──
 const _BD_LANE_SHORT = { 'Government, UKSPF and councils': 'Councils & government', 'Trusts, foundations and the Lottery': 'Trusts & Lottery', 'Corporate and environmental funders': 'Companies', 'Funders of groups like you': 'Funded groups like you' };
-let _bdItems = [], _bdRemoved = [], _bdFilter = '', _bdSort = 'fit', _bdShowHidden = false, _bdSearching = false, _bdLastAt = '', _bdSavedAt = 0;
+let _bdItems = [], _bdRemoved = [], _bdFilter = '', _bdSort = 'fit', _bdShowAll = false, _bdShowHidden = false, _bdSearching = false, _bdLastAt = '', _bdSavedAt = 0;
 const _BD_STEPS = ['Funder', 'Questions', 'Answers', 'Gaps', 'Download'];
 let _bdStep = 0;
 
@@ -1767,6 +1767,34 @@ function bdResume() {
 // ── a funder card ──
 function _bdNorm(t) { return String(t || '').toLowerCase().replace(/&/g, 'and').replace(/\b(the|fund|foundation|trust|programme|program|grants?|scheme)\b/g, '').replace(/[^a-z0-9]+/g, ''); }
 function _bdKey(o) { return _bdNorm(o.funder) + '|' + _bdNorm(o.programme); }
+// What kind of funder this is, from its name (not from which search happened to find it)
+const _BD_COMPANY = /\b(tesco|asda|morrisons|sainsbury'?s?|co-?op(erative)?|greggs|aviva|screwfix|b ?& ?q|wickes|veolia|biffa|suez|enovert|fcc|viridor|national grid|nationwide|santander|barclays|natwest|lloyds|hsbc|persimmon|barratt|amazon|aldi|lidl|waitrose|john lewis|marks (and|&) spencer|m&s|vodafone|bt group|sky|centrica|british gas|e\.?on|edf|octopus|sse|scottish ?power|anglian water|thames water|severn trent|united utilities|yorkshire water|ikea|matalan|wilko|arnold clark|skipton|yorkshire building society|coventry building society|benefact|ecclesiastical|postcode|housing (association|group)|building society|plc|ltd|limited)\b/i;
+const _BD_GOV = /\b(council|combined authority|ukspf|shared prosperity|government|department (for|of)|dwp|ministry|home office|nhs|integrated care|public health|police|crime commissioner|mayor|gov\.uk|innovate uk|arts council|sport england|historic england|natural england|heritage fund|defra|dluhc|mhclg|dcms|homes england|contracts finder|find a tender|parish|borough|county)\b/i;
+function _bdLaneFor(o, found) {
+  const n = String(o.funder || o.programme || '');
+  if (/lottery community fund|awards for all|reaching communities/i.test(n + ' ' + (o.programme || ''))) return 'Trusts, foundations and the Lottery';
+  if (_BD_GOV.test(n)) return 'Government, UKSPF and councils';
+  if (_BD_COMPANY.test(n)) return 'Corporate and environmental funders';
+  if (/foundation|trust|fund\b|charit|children in need|comic relief|lottery|society|relief|association|institute/i.test(n)) return 'Trusts, foundations and the Lottery';
+  return found === 'Funders of groups like you' ? 'Trusts, foundations and the Lottery' : found;
+}
+function _bdProgWords(p) {
+  return [...new Set(String(p || '').toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/&/g, ' and ').split(/[^a-z0-9]+/)
+    .filter(w => w && !/^(the|and|of|for|a|an|in|to|grant|grants|fund|funds|funding|programme|program|scheme|strand|including|national|lottery)$/.test(w)))].sort().join(' ');
+}
+function _bdSame(a, b) {                                         // the same opportunity, even if two searches worded it differently
+  if (_bdNorm(a.funder) !== _bdNorm(b.funder)) return false;
+  const x = _bdProgWords(a.programme), y = _bdProgWords(b.programme);
+  return x === y || !x || !y;
+}
+// The parts of a funder's page that say whether it is open and who it is for
+function _bdExcerpt(text) {
+  const t = String(text || ''); if (t.length <= 3200) return t;
+  let out = t.slice(0, 1100); const re = /closed|not (currently )?accepting|paused|deadline|closing date|closes|eligib|who can apply|can apply|cannot apply|can't apply|areas?\b|location|postcode|this round|registered charit|income|turnover|we (do not|don't|will not|won't) fund|capital|match fund|crowdfund/gi;
+  let m, last = 1100;
+  while ((m = re.exec(t)) && out.length < 3200) { if (m.index < last) continue; const a = Math.max(last, m.index - 120), b = Math.min(t.length, m.index + 320); out += ' … ' + t.slice(a, b); last = b; re.lastIndex = b; }
+  return out;
+}
 function _bdDeadline(s) {
   const t = String(s || '').trim();
   if (!t || /^check$/i.test(t)) return { big: 'Check', sort: 9e15 };
@@ -1782,10 +1810,12 @@ function _bdDeadline(s) {
 }
 function _bdValue(s) {
   const t = String(s || '').replace(/,/g, '');
-  const nums = (t.match(/£\s*\d+(?:\.\d+)?\s*(?:k|m|million)?/gi) || []).map(x => { const n = parseFloat(x.replace(/[^\d.]/g, '')); return /m(illion)?\s*$/i.test(x) ? n * 1e6 : /k\s*$/i.test(x) ? n * 1000 : n; }).filter(n => n > 0);
-  if (!nums.length) return { big: t ? (t.length > 14 ? 'See page' : t) : 'Check', label: 'Grant', n: 0 };
+  const nums = (t.match(/£\s*\d+(?:\.\d+)?\s*(?:million|bn|k|m)?(?![a-z])/gi) || []).map(x => { const n = parseFloat(x.replace(/[^\d.]/g, '')); return /bn\s*$/i.test(x) ? n * 1e9 : /m(illion)?\s*$/i.test(x) ? n * 1e6 : /k\s*$/i.test(x) ? n * 1000 : n; }).filter(n => n > 0);
+  if (!nums.length) return { big: t ? (t.length > 14 ? 'See page' : t) : 'Check', label: 'Grant size', n: 0 };
   const max = Math.max(...nums);
-  return { big: '£' + Math.round(max).toLocaleString('en-GB'), label: (nums.length > 1 || /up to|max|maximum/i.test(t)) ? 'Up to' : 'Grant', n: max };
+  if (max > 2e7) return { big: 'See page', label: 'Grant size', n: 0 };                       // no single grant is this big: the figure is a fund total or a misreading
+  if (nums.length === 1 && /or more|at least|minimum|from £|over £|upwards/i.test(t)) return { big: '£' + Math.round(max).toLocaleString('en-GB'), label: 'From', n: max };
+  return { big: '£' + Math.round(max).toLocaleString('en-GB'), label: (nums.length > 1 || /up to|max|maximum|under|less than|below/i.test(t)) ? 'Up to' : 'Grant size', n: max };
 }
 function _bdCardHTML(o, key, mode) {
   const sc = o.score || 3;
@@ -1803,7 +1833,8 @@ function _bdCardHTML(o, key, mode) {
       (g.typical ? ' · typical £' + g.typical.median.toLocaleString('en-GB') : '') + (g.lastAward ? ' · last award ' + escapeHTML(g.lastAward) : '') +
       ((g.localExamples || [])[0] ? '<br>e.g. ' + g.localExamples.slice(0, 2).map(x => escapeHTML(x.recipient) + (x.amount ? ' (£' + x.amount.toLocaleString('en-GB') + ')' : '')).join(', ') : '') +
       ' <a href="' + escapeHTML(g.source || 'https://www.threesixtygiving.org') + '" target="_blank" rel="noopener" style="color:inherit;font-size:11px">360Giving</a></div>' : '') +
-    (o.checked ? '<div class="bd-ok">✓ ' + escapeHTML(o.checked) + '</div>' : o.linkBroken ? '<div class="bd-warnline">Their link didn\'t open — check it</div>' : '') +
+    (o.catch ? '<div class="bd-warnline" style="margin-top:0">Worth knowing: ' + escapeHTML(o.catch) + '</div>' : '') +
+    (o.checked ? '<div class="bd-ok">✓ ' + escapeHTML(o.checked) + '</div>' : o.linkBroken ? '<div class="bd-warnline">Their link didn\'t open — check it</div>' : o.checkRan ? '<div class="bd-warnline">Couldn\'t confirm it\'s open — check their page</div>' : '') +
     (o.eligibility ? '<details style="margin-bottom:6px"><summary>Who can apply</summary><div style="font-size:12.5px;color:var(--txt2);margin-top:4px;line-height:1.5">' + escapeHTML(o.eligibility) + '</div></details>' : '') +
     '<div class="bd-acts"><button class="btn btn-p btn-sm" type="button" onclick="pullFunderForm(\'' + key + '\')">Write the bid</button>' +
       (mode === 'saved' ? '<button class="bd-link" type="button" onclick="bdUnsave(\'' + escapeHTML(_bdKey(o)) + '\')">Remove</button>'
@@ -1826,6 +1857,7 @@ function bdRenderOpps() {
   if (_bdSort === 'soon') list = list.slice().sort((a, b) => _bdDeadline(a.deadline).sort - _bdDeadline(b.deadline).sort);
   else if (_bdSort === 'big') list = list.slice().sort((a, b) => _bdValue(b.value).n - _bdValue(a.value).n);
   Object.keys(_bdOpps).forEach(k => { if (k.indexOf('opp') === 0) delete _bdOpps[k]; });
+  const fold = !_bdShowAll && !_bdFilter && _bdSort === 'fit' && !_bdSearching && list.length > 7;      // the best five first; the rest one tap away
   const when = _bdLastAt && _bdLastAt !== 'none' && !_bdSearching ? new Date(_bdLastAt) : null;
   el.innerHTML =
     '<div class="bd-bar">' + (lanes.length > 1 ? '<span class="bd-chip' + (!_bdFilter ? ' on' : '') + '" onclick="bdFilterLane(\'\')">All ' + visible.length + '</span>' +
@@ -1833,16 +1865,28 @@ function bdRenderOpps() {
       '<select class="bd-sort" onchange="_bdSort=this.value;bdRenderOpps()"><option value="fit"' + (_bdSort === 'fit' ? ' selected' : '') + '>Best fit first</option><option value="soon"' + (_bdSort === 'soon' ? ' selected' : '') + '>Closing soonest</option><option value="big"' + (_bdSort === 'big' ? ' selected' : '') + '>Biggest grants</option></select></div>' +
     '<div class="bd-note">' + (when && !isNaN(when) ? 'From your search on ' + when.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + '. ' : '') + 'Check dates and amounts on the funder\'s page before you apply.' +
       (nHidden ? ' <a href="#" onclick="_bdShowHidden=!_bdShowHidden;bdRenderOpps();return false" style="color:var(--em);font-weight:600">' + (_bdShowHidden ? 'Hide the ' + nHidden + ' you said no to' : nHidden + ' hidden · show') + '</a>' : '') + '</div>' +
-    '<div class="bd-grid">' + list.map(o => { const k = 'opp' + _bdItems.indexOf(o); _bdOpps[k] = o; return _bdCardHTML(o, k); }).join('') + '</div>' +
+    '<div class="bd-grid">' + list.map(o => { const k = 'opp' + _bdItems.indexOf(o); _bdOpps[k] = o; return [o, _bdCardHTML(o, k)]; }).filter((x, i) => !fold || i < 5).map(x => x[1]).join('') + '</div>' +
+    (fold ? '<div style="margin-top:12px"><button class="btn btn-ghost btn-sm" type="button" onclick="_bdShowAll=true;bdRenderOpps()">Show ' + (list.length - 5) + ' more possible fits</button></div>' : '') +
     (_bdRemoved.length ? '<details style="margin-top:14px"><summary style="font-size:12.5px;color:var(--txt3);cursor:pointer">' + _bdRemoved.length + ' removed after checking their pages</summary>' +
       _bdRemoved.map(o => '<div style="font-size:12.5px;color:var(--txt2);margin:6px 0 0 14px">' + escapeHTML(o.funder || o.programme || '') + (o.programme && o.funder ? ' — ' + escapeHTML(o.programme) : '') + ': ' + escapeHTML(o.removedWhy || '') + '</div>').join('') + '</details>' : '');
 }
 function bdFilterLane(lane) { _bdFilter = lane || ''; bdRenderOpps(); }
 // The last search stays on the page next time
 function _bdKeepResults() { try { localStorage.setItem('vorlana_bd_last_' + orgId, JSON.stringify({ at: new Date().toISOString(), items: _bdItems.slice(0, 40), removed: _bdRemoved.slice(0, 20) })); } catch (e) { /* ignore */ } }
+// A saved list from before: put each funder in the right group and fold the same fund into one card
+function _bdTidy(list) {
+  const out = [];
+  (list || []).forEach(o => {
+    if (!o) return; o.lane = _bdLaneFor(o, o.lane);
+    const twin = out.find(x => _bdSame(x, o));
+    if (twin) { if ((o.score || 0) > (twin.score || 0)) Object.assign(twin, o); return; }
+    out.push(o);
+  });
+  return out;
+}
 function _bdRestoreResults() {
   if (_bdItems.length || _bdSearching) return;
-  try { const j = JSON.parse(localStorage.getItem('vorlana_bd_last_' + orgId) || 'null'); if (j && Array.isArray(j.items) && j.items.length) { _bdItems = j.items; _bdRemoved = j.removed || []; _bdLastAt = j.at || ''; } } catch (e) { /* ignore */ }
+  try { const j = JSON.parse(localStorage.getItem('vorlana_bd_last_' + orgId) || 'null'); if (j && Array.isArray(j.items) && j.items.length) { _bdItems = _bdTidy(j.items); _bdRemoved = j.removed || []; _bdLastAt = j.at || ''; } } catch (e) { /* ignore */ }
 }
 
 // Saved and "Not for us": kept on the organisation so the whole team sees them
@@ -1966,7 +2010,7 @@ async function _bdResearch() {
     '"fit" is one sentence on why it suits this organisation. "score" is 1–5 for how well it fits (5 = made for them). Use "" for anything you are unsure of. If nothing fits, reply [].';
   const status = lanes.map(() => 'searching');
   let items = [];
-  _bdOpps = {}; _bdItems = []; _bdRemoved = []; _bdFilter = ''; _bdLastAt = '';
+  _bdOpps = {}; _bdItems = []; _bdRemoved = []; _bdFilter = ''; _bdLastAt = ''; _bdShowAll = false;
   res.innerHTML = '<div class="bd-prog" id="bd-progress"></div>';
   let checking = '', giving = '';                          // '' | 'running' | 'done'
   let removed = [];                                        // closed or not eligible, found when checking their pages
@@ -1986,10 +2030,10 @@ async function _bdResearch() {
     (Array.isArray(list) ? list : []).forEach(o => {
       if (!o || !(o.funder || o.programme)) return;
       if (/\bclosed\b/i.test(String(o.deadline || ''))) return;
-      o.lane = laneName; o.score = Math.max(1, Math.min(5, Math.round(+o.score || 3)));
-      const key = norm(o.funder) + '|' + norm(o.programme);
-      const twin = items.find(x => norm(x.funder) + '|' + norm(x.programme) === key);
-      if (twin) { if (o.score > twin.score) Object.assign(twin, o, { lane: twin.lane }); return; }   // same opportunity from two searches: keep one
+      o.lane = _bdLaneFor(o, laneName); o.score = Math.max(1, Math.min(5, Math.round(+o.score || 3)));
+      if (laneName === 'Funders of groups like you') o.byGiving = true;
+      const twin = items.find(x => _bdSame(x, o));
+      if (twin) { const keep = { lane: twin.lane, byGiving: twin.byGiving || o.byGiving }; if (o.score > twin.score) Object.assign(twin, o, keep); else Object.assign(twin, keep); return; }   // same opportunity from two searches: keep one
       items.push(o);
     });
     items.sort((a, b) => b.score - a.score);
@@ -2036,15 +2080,19 @@ async function _bdResearch() {
     try { const r = await _postJSON('/api/fetch-form', { action: 'check', urls: top.map(o => /^https?:\/\//i.test(o.url || '') ? o.url : '') }); pages = (r && r.pages) || []; } catch (e) { pages = []; }
     top.forEach((o, i) => { const pg = pages[i]; if (pg && o.url && !pg.ok) o.linkBroken = true; });
     const listing = top.map((o, i) => '#' + i + ' ' + (o.funder || '') + ' — ' + (o.programme || '') + ' | said deadline: ' + (o.deadline || '?') + ' | said value: ' + (o.value || '?') +
-      '\nTHEIR PAGE: ' + ((pages[i] && pages[i].text) ? pages[i].text.slice(0, 1400) : '(page did not open)')).join('\n\n');
+      '\nTHEIR PAGE: ' + ((pages[i] && pages[i].text) ? _bdExcerpt(pages[i].text) : '(page did not open)')).join('\n\n');
     const raw = await callClaude('You check UK funding opportunities for a grants adviser. Today is ' + today + '. For each numbered opportunity, use THEIR PAGE text (if it opened) to decide: ' +
       'is it open now or on a rolling basis ("open"), closed or no longer running ("closed"), or not clear from the page ("unclear"); the real deadline and grant size if the page states them; and whether THIS organisation can apply ("yes", "no" or "unclear") with a few words of reason (area, organisation type, income, focus). ' +
-      'Only say "closed" or "no" when the page clearly shows it. Reply with ONLY a JSON array: [{"i":0,"status":"open","deadline":"","value":"","eligible":"yes","reason":""}]',
+      'Say "closed" when the page says applications are closed, paused, not being accepted, or the deadline has passed. Say eligible "no" when the page names the places this round covers and the organisation\'s area is not one of them or inside one, or when it rules out this type or size of organisation. ' +
+      'Only say "closed" or "no" when the page clearly shows it. Also give "catch": the one thing an applicant would want to know before starting, in under 12 plain words, only if the page shows it (for example "building work only", "you must crowdfund first", "under-18s only", "registered charities only", "decisions take 4 to 6 months"); otherwise "". ' +
+      'Take "value" as the most ONE organisation can be given, never the size of the whole fund. Reply with ONLY a JSON array: [{"i":0,"status":"open","deadline":"","value":"","eligible":"yes","reason":"","catch":""}]',
       'ORGANISATION: ' + baseCore + '\n\nOPPORTUNITIES:\n' + listing, 1200, false, { model: AI_MODELS.smart, effort: 'medium', long: true, purpose: 'bd_check' });
     const verdicts = parse(raw) || [];
     verdicts.forEach(v => {
       const o = top[+v.i]; if (!o) return;
       const pageOk = pages[+v.i] && pages[+v.i].ok && pages[+v.i].text;
+      o.checkRan = true;
+      if (pageOk && v.catch && String(v.catch).trim().length > 3) o.catch = String(v.catch).trim().replace(/\.$/, '').slice(0, 90);
       if (v.status === 'closed') { o.removedWhy = 'closed' + (v.reason ? ' (' + v.reason + ')' : ''); return; }
       if (v.eligible === 'no') { o.removedWhy = 'not eligible' + (v.reason ? ': ' + v.reason : ''); return; }
       if (pageOk && v.deadline) o.deadline = v.deadline;
@@ -2055,6 +2103,7 @@ async function _bdResearch() {
     removed = items.filter(o => o.removedWhy);
     items = items.filter(o => !o.removedWhy);
     items.forEach(o => { if (o.linkBroken && o.score > 2) o.score -= 1; });
+    top.forEach(o => { o.checkRan = true; if (o.score >= 5 && o.checked !== 'Open and you can apply') o.score = 4; });   // "Great fit" only once their own page confirms it is open and this organisation can apply
     items.sort((a, b) => (b.score - a.score) || ((b.checked ? 1 : 0) - (a.checked ? 1 : 0)));
   } catch (e) { if (e && e.message === 'AI_PLAN_GATE') return; }
   checking = 'done'; paintProgress(); paintList();

@@ -131,7 +131,7 @@ module.exports = async (req, res) => {
         try {
           const r = await get(safe.href, 9000, 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5');
           const ct = (r.headers.get('content-type') || '').toLowerCase();
-          const text = r.ok && /html|text\/plain/.test(ct) ? visibleText(await r.text()).slice(0, 4000) : '';
+          const text = r.ok && /html|text\/plain/.test(ct) ? visibleText(await r.text()).slice(0, 12000) : '';   // enough of the page to reach its deadline, areas and who can apply
           return { url: u, ok: r.ok, status: r.status, finalUrl: r.url || safe.href, text, file: !/html|text/.test(ct) };
         } catch (e) { return { url: u, ok: false, status: 0 }; }
       }));
