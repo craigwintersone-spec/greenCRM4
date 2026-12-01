@@ -2,6 +2,11 @@
 Newest first. The Sentinel reads this every morning and logs what shipped in the last 7 days.
 
 ## 2026-12-02
+- Find funding, widened (demo account only): every search now also draws on Vorlana's own funder list (Lottery distributors, well-known trusts, company schemes, landfill funds, match funding and all 48 community foundations, matched to your area, work, size and type), a local search for council, parish, police, NHS and local trust pots, and open public contracts in your region from Contracts Finder
+- Find funding (demo account only): 'Who funds charities like you'. Name up to five similar charities and Vorlana lists who has funded them, from 360Giving's open grants data, and adds those funders to every search
+- Find funding (demo account only): 'More ways in' adds local businesses to approach, who won public contracts near you, grant-making trusts to write to (needs funding.sql and the register loaded with tools/load-grantmakers.js), each with a drafted first approach, and 'Money you may already be owed': a checklist of reliefs and schemes such as rate relief, the small donations top-up and Employment Allowance
+- Find funding (demo account only): a daily watch tells today's checks when a saved fund looks closed or new public contracts appear
+- Fixed, for everyone: when an opportunity had no web address, the page check could match answers to the wrong opportunity
 - Find funding, for everyone: amounts are read correctly (a fund offering '£25,000 match funding' no longer shows as billions); each funder sits under the right heading (trusts and Lottery, companies, councils and government); the same fund found by two searches shows once
 - Find funding, for everyone: a firmer check on each funder's own page. Funds that are closed, or only for other areas or other kinds of organisation, are taken off the list with the reason. Every card says whether it was confirmed open, and a 'Worth knowing' line gives the catch (for example 'building work only' or 'you must crowdfund first'). 'Great fit' is only used once the funder's page confirms it is open and you can apply
 - Find funding, for everyone: the best five show first, with the rest one tap away

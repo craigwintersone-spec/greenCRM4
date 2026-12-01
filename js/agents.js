@@ -1655,7 +1655,7 @@ function _downloadBase64(b64, filename, mime) {
 const _DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 // ── the page: tabs, the details drawer, the full-screen bid ──
-const _BD_LANE_SHORT = { 'Government, UKSPF and councils': 'Councils & government', 'Trusts, foundations and the Lottery': 'Trusts & Lottery', 'Corporate and environmental funders': 'Companies', 'Funders of groups like you': 'Funded groups like you' };
+const _BD_LANE_SHORT = { 'Government, UKSPF and councils': 'Councils & government', 'Trusts, foundations and the Lottery': 'Trusts & Lottery', 'Corporate and environmental funders': 'Companies', 'Funders of groups like you': 'Funded groups like you', 'Local funders and public pots': 'Local', 'Public contracts': 'Public contracts' };
 let _bdItems = [], _bdRemoved = [], _bdFilter = '', _bdSort = 'fit', _bdShowAll = false, _bdShowHidden = false, _bdSearching = false, _bdLastAt = '', _bdSavedAt = 0;
 const _BD_STEPS = ['Funder', 'Questions', 'Answers', 'Gaps', 'Download'];
 let _bdStep = 0;
@@ -1772,6 +1772,7 @@ const _BD_COMPANY = /\b(tesco|asda|morrisons|sainsbury'?s?|co-?op(erative)?|greg
 const _BD_GOV = /\b(council|combined authority|ukspf|shared prosperity|government|department (for|of)|dwp|ministry|home office|nhs|integrated care|public health|police|crime commissioner|mayor|gov\.uk|innovate uk|arts council|sport england|historic england|natural england|heritage fund|defra|dluhc|mhclg|dcms|homes england|contracts finder|find a tender|parish|borough|county)\b/i;
 function _bdLaneFor(o, found) {
   const n = String(o.funder || o.programme || '');
+  if (found === 'Public contracts') return found;
   if (/lottery community fund|awards for all|reaching communities/i.test(n + ' ' + (o.programme || ''))) return 'Trusts, foundations and the Lottery';
   if (_BD_GOV.test(n)) return 'Government, UKSPF and councils';
   if (_BD_COMPANY.test(n)) return 'Corporate and environmental funders';
@@ -1785,7 +1786,9 @@ function _bdProgWords(p) {
 function _bdSame(a, b) {                                         // the same opportunity, even if two searches worded it differently
   if (_bdNorm(a.funder) !== _bdNorm(b.funder)) return false;
   const x = _bdProgWords(a.programme), y = _bdProgWords(b.programme);
-  return x === y || !x || !y;
+  if (x === y || !x || !y) return true;
+  const xs = x.split(' '), ys = y.split(' '), small = xs.length <= ys.length ? xs : ys, big = xs.length <= ys.length ? ys : xs;
+  return small.length >= 2 && small.every(w => big.includes(w));        // "Core Costs" and "Project Costs and Core Costs grants" are one programme
 }
 // The parts of a funder's page that say whether it is open and who it is for
 function _bdExcerpt(text) {
@@ -2005,6 +2008,7 @@ async function _bdResearch() {
     ['Corporate and environmental funders', 'You are a UK funding researcher. Search corporate and landfill/environmental funders that fit ' + what + ' in ' + area + ': Veolia Environmental Trust, Biffa Award, SUEZ Communities Trust, Enovert, FCC Communities Foundation, Tesco Stronger Starts, Co-op Local Community Fund, Greggs Foundation, Aviva Community Fund, National Grid, water company funds, Screwfix Foundation, B&Q Foundation, Asda Foundation, Morrisons Foundation, Benefact Trust, and energy or housing-association community funds.'],
     ['Funders of groups like you', 'You are a UK grants researcher who finds funders by what they have ALREADY funded. Search 360Giving GrantNav (grantnav.threesixtygiving.org), funders\' published grants lists and local news for grants awarded in the last three years to organisations in ' + area + ' doing ' + what + '. Return the funders behind those grants whose programmes are open now, and in "fit" name the similar group they funded and roughly how much.']
   ];
+  if (typeof window.vlBdExtraLanes === 'function') { try { (window.vlBdExtraLanes({ area, what }) || []).forEach(l => lanes.push(l)); } catch (e) { /* optional */ } }
   // Each search returns its own scored list; they run side by side and appear as each one finishes
   const json = ' Reply with ONLY a JSON array, no other words and no code fences. Each item: {"funder":"","programme":"","deadline":"","value":"","eligibility":"","fit":"","url":"","score":0}. ' +
     '"fit" is one sentence on why it suits this organisation. "score" is 1–5 for how well it fits (5 = made for them). Use "" for anything you are unsure of. If nothing fits, reply [].';
@@ -2033,7 +2037,7 @@ async function _bdResearch() {
       o.lane = _bdLaneFor(o, laneName); o.score = Math.max(1, Math.min(5, Math.round(+o.score || 3)));
       if (laneName === 'Funders of groups like you') o.byGiving = true;
       const twin = items.find(x => _bdSame(x, o));
-      if (twin) { const keep = { lane: twin.lane, byGiving: twin.byGiving || o.byGiving }; if (o.score > twin.score) Object.assign(twin, o, keep); else Object.assign(twin, keep); return; }   // same opportunity from two searches: keep one
+      if (twin) { const keep = { lane: twin.lane, byGiving: twin.byGiving || o.byGiving, catch: twin.catch || o.catch || '', seed: twin.seed || o.seed, url: twin.url || o.url }; if (o.score > twin.score) Object.assign(twin, o, keep); else Object.assign(twin, keep); return; }   // same opportunity from two searches: keep one
       items.push(o);
     });
     items.sort((a, b) => b.score - a.score);
@@ -2068,14 +2072,19 @@ async function _bdResearch() {
     paintProgress(); paintList();
   };
   paintProgress();
-  try { await Promise.all(lanes.map(lane)); } catch (e) { return; }
+  // Vorlana's own funder list, funders of charities like you and open public contracts (funding-plus.js), alongside the live searches
+  const extra = async () => {
+    if (typeof window.vlBdExtraItems !== 'function') return;
+    try { const groups = await window.vlBdExtraItems({ area, what, whatKeys: bdSetupRead().what, size, type }); (groups || []).forEach(g => addItems(g.items, g.lane)); paintProgress(); paintList(); } catch (e) { /* the live searches still stand */ }
+  };
+  try { await Promise.all(lanes.map(lane).concat([extra()])); } catch (e) { return; }
   paintProgress(); paintList();
 
   // Check every result on the funder's own page: does it open, is it still open, can this organisation apply?
   if (!items.length) return;
   checking = 'running'; paintProgress();
   try {
-    const top = items.slice(0, 15);
+    const top = items.filter(o => !o.skipCheck).slice(0, 20);
     let pages = [];
     try { const r = await _postJSON('/api/fetch-form', { action: 'check', urls: top.map(o => /^https?:\/\//i.test(o.url || '') ? o.url : '') }); pages = (r && r.pages) || []; } catch (e) { pages = []; }
     top.forEach((o, i) => { const pg = pages[i]; if (pg && o.url && !pg.ok) o.linkBroken = true; });
@@ -2086,13 +2095,13 @@ async function _bdResearch() {
       'Say "closed" when the page says applications are closed, paused, not being accepted, or the deadline has passed. Say eligible "no" when the page names the places this round covers and the organisation\'s area is not one of them or inside one, or when it rules out this type or size of organisation. ' +
       'Only say "closed" or "no" when the page clearly shows it. Also give "catch": the one thing an applicant would want to know before starting, in under 12 plain words, only if the page shows it (for example "building work only", "you must crowdfund first", "under-18s only", "registered charities only", "decisions take 4 to 6 months"); otherwise "". ' +
       'Take "value" as the most ONE organisation can be given, never the size of the whole fund. Reply with ONLY a JSON array: [{"i":0,"status":"open","deadline":"","value":"","eligible":"yes","reason":"","catch":""}]',
-      'ORGANISATION: ' + baseCore + '\n\nOPPORTUNITIES:\n' + listing, 1200, false, { model: AI_MODELS.smart, effort: 'medium', long: true, purpose: 'bd_check' });
+      'ORGANISATION: ' + baseCore + '\n\nOPPORTUNITIES:\n' + listing, 2400, false, { model: AI_MODELS.smart, effort: 'medium', long: true, purpose: 'bd_check' });
     const verdicts = parse(raw) || [];
     verdicts.forEach(v => {
       const o = top[+v.i]; if (!o) return;
       const pageOk = pages[+v.i] && pages[+v.i].ok && pages[+v.i].text;
       o.checkRan = true;
-      if (pageOk && v.catch && String(v.catch).trim().length > 3) o.catch = String(v.catch).trim().replace(/\.$/, '').slice(0, 90);
+      if (pageOk && v.catch && String(v.catch).trim().length > 3 && !o.seed) o.catch = String(v.catch).trim().replace(/\.$/, '').slice(0, 90);
       if (v.status === 'closed') { o.removedWhy = 'closed' + (v.reason ? ' (' + v.reason + ')' : ''); return; }
       if (v.eligible === 'no') { o.removedWhy = 'not eligible' + (v.reason ? ': ' + v.reason : ''); return; }
       if (pageOk && v.deadline) o.deadline = v.deadline;

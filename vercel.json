@@ -104,6 +104,9 @@
     },
     "api/org-lookup.js": {
       "maxDuration": 30
+    },
+    "api/funding.js": {
+      "maxDuration": 60
     }
   }
 }

@@ -124,7 +124,7 @@ module.exports = async (req, res) => {
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
     // Check a list of funding pages: does each open, and what does it say (so deadlines and eligibility can be confirmed)
     if (body.action === 'check') {
-      const urls = (Array.isArray(body.urls) ? body.urls : []).map(u => String(u || '').trim()).filter(Boolean).slice(0, 20);
+      const urls = (Array.isArray(body.urls) ? body.urls : []).map(u => String(u || '').trim()).slice(0, 24);   // blanks keep their place, so each answer lines up with the opportunity it was asked about
       const pages = await Promise.all(urls.map(async u => {
         const safe = safeUrl(u);
         if (!safe) return { url: u, ok: false, status: 0 };
