@@ -1,6 +1,10 @@
 # Vorlana changelog
 Newest first. The Sentinel reads this every morning and logs what shipped in the last 7 days.
 
+## 2026-12-01
+- Templates by charity type (demo account only): a 'Template' button at the bottom of the menu sets Vorlana up for a kind of charity. Seven to pick from, and you can pick more than one: Employment and skills, Drop-in and community, Homelessness and housing support, Food bank and reuse, Youth and families, Volunteer-led group, and Counts only. Each one sets the pages in the menu, the words on screen (for example guests, young people, sessions, grants), the words Vorlana writes in, and what the Dashboard shows. Nothing is deleted: 'Show everything' puts it all back
+- Counts only template (demo account): a Weekly counts page for organisations that hold no records on individuals. Enter each week's numbers under your own headings or upload a CSV, see the last 8 weeks, and have Vorlana write a funder report or trustee update from the numbers alone. The Dashboard says when last week has not been entered
+
 ## 2026-11-27
 - Budgets (demo account): 'Export P&L' gives a spreadsheet for one project or all projects: award value, each budget line with spend month by month, spent to date, remaining, and award less spend. The all-projects file opens with a summary table
 - Fixed (demo account): tapping a figure in an Ask Vorlana answer now shows the line in your records it came from. It worked in reports but not in the Ask panel

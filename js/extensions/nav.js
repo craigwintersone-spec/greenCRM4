@@ -32,6 +32,7 @@
     donations: '<path d="M12 20s-7-4.4-7-9.5A4 4 0 0 1 12 8a4 4 0 0 1 7 2.5C19 15.6 12 20 12 20Z"/>',
     calendar: '<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/>',
     companies: '<rect x="4" y="3" width="10" height="18" rx="1.5"/><path d="M14 9h6v12h-6M8 7h2M8 11h2M8 15h2"/>',
+    counts: '<path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16"/>',
     chev: '<path d="m9 6 6 6-6 6"/>'
   };
   // Plain names in the sidebar
@@ -52,7 +53,7 @@
   ];
   var svg = function (k) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICON[k] || '') + '</svg>'; };
   var pageOf = function (b) { var m = /go\('([a-z]+)'\)/.exec(b.getAttribute('onclick') || ''); return m ? m[1] : null; };
-  var shown = function (b) { return b.style.display !== 'none' && !b.hasAttribute('data-lens-hide'); };
+  var shown = function (b) { return b.style.display !== 'none' && !b.hasAttribute('data-lens-hide') && !b.hasAttribute('data-tpl-hide'); };
   var built = false, syncing = false;
 
   function build() {

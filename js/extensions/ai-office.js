@@ -156,7 +156,7 @@
   };
 
   // ── 1. Morning briefing checks ───────────────────────────────
-  function checks() { demoSync(); return lensChecks(lens()); }
+  function checks() { demoSync(); var c = lensChecks(lens()); return typeof window.vlChecksFilter === 'function' ? window.vlChecksFilter(c) : c; }   // templates.js drops checks for pages a template has switched off
   function lensChecks(L) {
     if (L === 'frontline') return frontlineChecks();
     var all = allChecks();

@@ -13,22 +13,22 @@
   var GROUPS = [
     { key: 'today', label: 'Today', icon: 'dashboard', pages: ['dashboard', 'myday'] },
     { key: 'people', label: 'People', icon: 'participants', pages: ['participants', 'pipeline', 'referrals', 'partnerrefs', 'safeguarding', 'volunteers', 'employers', 'contacts'] },
-    { key: 'activity', label: 'Activity', icon: 'events', pages: ['events', 'feedback', 'circular'] },
+    { key: 'activity', label: 'Activity', icon: 'events', pages: ['events', 'feedback', 'circular', 'counts'] },
     { key: 'money', label: 'Money', icon: 'funders', pages: ['funding', 'funders', 'budget', 'donations', 'calendar', 'bd', 'companies'] },
     { key: 'reports', label: 'Reports', icon: 'impact', pages: ['reports', 'impact', 'outcomes', 'demographics', 'rag', 'evidence', 'social'] },
     { key: 'settings', pages: ['settings'] }
   ];
-  var NAMES = { dashboard: 'Today’s checks', reports: 'Funder reports', funders: 'Funders', funding: 'Contracts', contacts: 'Contacts', social: 'Comms and social', calendar: 'Deadlines', companies: 'Company partners', bd: 'Find funding', rag: 'Funder health' };
+  var NAMES = { dashboard: 'Today’s checks', counts: 'Weekly counts', reports: 'Funder reports', funders: 'Funders', funding: 'Contracts', contacts: 'Contacts', social: 'Comms and social', calendar: 'Deadlines', companies: 'Company partners', bd: 'Find funding', rag: 'Funder health' };
   // what each role's menu holds when "View as" is used
   var LENS_PAGES = { frontline: ['dashboard', 'myday', 'participants', 'pipeline', 'referrals', 'safeguarding', 'events', 'feedback'], trustee: ['dashboard', 'reports', 'impact', 'outcomes', 'rag'] };
   // extra words people type for a page
   var WORDS = { dashboard: 'home today checks briefing', myday: 'my day phone caseload', participants: 'people clients caseload case notes', pipeline: 'stages kanban', referrals: 'referral', safeguarding: 'risk concern', volunteers: 'volunteer staff hours shifts rota',
-    employers: 'jobs vacancies', contacts: 'donors partners trustees', events: 'sessions workshops bookings check-in', feedback: 'surveys forms', circular: 'repair reuse food growing', funding: 'contracts grants targets', funders: 'funder', budget: 'budgets spend receipts bank statement fixed costs',
+    employers: 'jobs vacancies', contacts: 'donors partners trustees', events: 'sessions workshops bookings check-in', feedback: 'surveys forms', circular: 'repair reuse food growing', counts: 'counts numbers tally weekly spreadsheet', funding: 'contracts grants targets', funders: 'funder', budget: 'budgets spend receipts bank statement fixed costs',
     donations: 'gifts gift aid thank you justgiving stripe paypal donor', calendar: 'deadlines key dates insurance annual return dbs', bd: 'bids find funding tenders grants', companies: 'corporate team day csr', reports: 'funder report annual report trustee pack', impact: 'social impact', outcomes: 'outcomes',
     demographics: 'equality diversity', rag: 'funder health rag', evidence: 'payslips certificates consent', social: 'social media newsletter story comms', settings: 'settings users branding' };
 
   var pageOf = function (b) { var m = /go\('([a-z]+)'\)/.exec(b.getAttribute('onclick') || ''); return m ? m[1] : null; };
-  var visible = function (b) { return b.style.display !== 'none' && !b.hasAttribute('data-lens-hide'); };
+  var visible = function (b) { return b.style.display !== 'none' && !b.hasAttribute('data-lens-hide') && !b.hasAttribute('data-tpl-hide'); };
   var label = function (b) { var l = b.querySelector('span:not(.icon):not(.ai-dot):not(.nav-count)'); return l ? l.textContent.trim() : ''; };
 
   // ── Go to… ────────────────────────────────────────────────────
