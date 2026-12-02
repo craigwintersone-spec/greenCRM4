@@ -447,6 +447,7 @@ tr:last-child td{border-bottom:none}
 </div></div>
 
 <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+<script src="js/org-export.js?v=1"></script>
 <script>
 'use strict';
 const SB_URL='https://nznfrxzgvcjhfsdaphyp.supabase.co';
@@ -576,7 +577,7 @@ function planBadge(p){const c={free:'b-free',group:'b-starter',starter:'b-starte
 function statusBadge(s){const c={active:'b-active',suspended:'b-suspended',trial:'b-trial'};return'<span class="badge '+(c[s]||'b-active')+'">'+(s||'active')+'</span>';}
 
 function renderOrgTable(orgs){
-  const rows=orgs.length?orgs.map(o=>'<tr><td style="color:var(--txt);font-weight:600">'+(o.name||'Unnamed')+'</td><td style="font-size:12px;color:var(--txt2)">'+(o.sector||'—')+'</td><td>'+planBadge(o.plan)+'</td><td>'+statusBadge(o.status)+'</td><td style="color:var(--em);font-weight:700">£'+(PRICES[o.plan]||0)+'/mo</td><td><div style="display:flex;gap:5px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" onclick="openEdit(\''+o.id+'\')">Edit</button><button class="btn btn-p btn-sm" onclick="window.open(\'app.html?org_id='+o.id+'\',\'_blank\')">Open CRM</button><button class="btn btn-danger btn-sm" onclick="deleteOrg(\''+o.id+'\',\''+(o.name||'').replace(/'/g,'')+'\')">Del</button></div></td></tr>').join(''):'<tr><td colspan="6" style="text-align:center;color:var(--txt3);padding:24px">No organisations yet.</td></tr>';
+  const rows=orgs.length?orgs.map(o=>'<tr><td style="color:var(--txt);font-weight:600">'+(o.name||'Unnamed')+'</td><td style="font-size:12px;color:var(--txt2)">'+(o.sector||'—')+'</td><td>'+planBadge(o.plan)+'</td><td>'+statusBadge(o.status)+'</td><td style="color:var(--em);font-weight:700">£'+(PRICES[o.plan]||0)+'/mo</td><td><div style="display:flex;gap:5px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" onclick="openEdit(\''+o.id+'\')">Edit</button><button class="btn btn-p btn-sm" onclick="window.open(\'app.html?org_id='+o.id+'\',\'_blank\')">Open CRM</button><button class="btn btn-ghost btn-sm" title="Download everything Vorlana holds for this organisation" onclick="exportOrg(\''+o.id+'\',\''+(o.name||'').replace(/['\\]/g,'')+'\')">Export</button><button class="btn btn-danger btn-sm" onclick="deleteOrg(\''+o.id+'\',\''+(o.name||'').replace(/'/g,'')+'\')">Del</button></div></td></tr>').join(''):'<tr><td colspan="6" style="text-align:center;color:var(--txt3);padding:24px">No organisations yet.</td></tr>';
   $('dash-org-table').innerHTML=rows;
   $('org-table').innerHTML=rows;
 }

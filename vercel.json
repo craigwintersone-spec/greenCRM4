@@ -107,6 +107,9 @@
     },
     "api/funding.js": {
       "maxDuration": 60
+    },
+    "api/org-export.js": {
+      "maxDuration": 30
     }
   }
 }

@@ -2,6 +2,7 @@
 Newest first. The Sentinel reads this every morning and logs what shipped in the last 7 days.
 
 ## 2026-12-02
+- Super admin: an Export button on each organisation downloads everything Vorlana holds for it as one zip: a spreadsheet per kind of record, one file for software or AI agents, and a read-me. Only Vorlana's own administrators can use it. The files are built in your browser, so the records go nowhere else. Sign-in codes, QR link codes and Vorlana's own logs are left out
 - Policies on vorlana.com updated: a data export is by email request, sent within 10 working days (it said customers could export it themselves); the database location is stated as Ireland (EU); the email provider's description matches what it sends; information about criminal convictions and offences is named in the Privacy policy, Terms and Data processing agreement
 - Bug sweep of the new Find funding (demo account): the daily watch now reads your saved funds (it was skipping them); a charity typed as a number shows by its name; new-tender alerts leave out ones already past their deadline; a community foundation with 'County' in its name is filed under trusts, not councils
 - Bids, for everyone: the costs answer no longer cuts a budget line off mid-word or lists a blank £0 line; a costs list that ends on its total is no longer flagged as 'stops mid-sentence'; other funding described as secured is carried into the money sheet as secured
