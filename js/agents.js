@@ -1770,7 +1770,7 @@ function _bdNorm(t) { return String(t || '').toLowerCase().replace(/&/g, 'and').
 function _bdKey(o) { return _bdNorm(o.funder) + '|' + _bdNorm(o.programme); }
 // What kind of funder this is, from its name (not from which search happened to find it)
 const _BD_COMPANY = /\b(tesco|asda|morrisons|sainsbury'?s?|co-?op(erative)?|greggs|aviva|screwfix|b ?& ?q|wickes|veolia|biffa|suez|enovert|fcc|viridor|national grid|nationwide|santander|barclays|natwest|lloyds|hsbc|persimmon|barratt|amazon|aldi|lidl|waitrose|john lewis|marks (and|&) spencer|m&s|vodafone|bt group|sky|centrica|british gas|e\.?on|edf|octopus|sse|scottish ?power|anglian water|thames water|severn trent|united utilities|yorkshire water|ikea|matalan|wilko|arnold clark|skipton|yorkshire building society|coventry building society|benefact|ecclesiastical|postcode|housing (association|group)|building society|plc|ltd|limited)\b/i;
-const _BD_GOV = /\b(council|combined authority|ukspf|shared prosperity|government|department (for|of)|dwp|ministry|home office|nhs|integrated care|public health|police|crime commissioner|mayor|gov\.uk|innovate uk|arts council|sport england|historic england|natural england|heritage fund|defra|dluhc|mhclg|dcms|homes england|contracts finder|find a tender|parish|borough|county)\b/i;
+const _BD_GOV = /\b(council|combined authority|ukspf|shared prosperity|government|department (for|of)|dwp|ministry|home office|nhs|integrated care|public health|police|crime commissioner|mayor|gov\.uk|innovate uk|arts council|sport england|historic england|natural england|heritage fund|defra|dluhc|mhclg|dcms|homes england|contracts finder|find a tender)\b/i;
 function _bdLaneFor(o, found) {
   const n = String(o.funder || o.programme || '');
   if (found === 'Public contracts') return found;

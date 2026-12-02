@@ -160,7 +160,7 @@
     var h = '<div class="card-title" style="margin-bottom:2px">More ways in</div><div style="font-size:13px;color:var(--txt2);margin-bottom:10px">Every search now also checks Vorlana’s own funder list, your community foundation, local public pots and open public contracts.</div>' +
       row('peers', 'Who funds charities like you', names.length ? esc(names.length + ' named' + (r && r.funders ? ' · ' + r.funders.length + ' funders found, added to every search' : '')) : 'Name similar charities and see who has funded them', peersBody()) +
       row('biz', 'Local businesses to approach', S.biz ? S.biz.length + ' found' : 'Employers near you that give to local causes', bizBody()) +
-      row('won', 'Who won public contracts near you', S.won && S.won.won ? S.won.won.length + ' found' : 'Possible partners who need local community benefit', wonBody()) +
+      row('won', 'Who won public contracts near you', S.won && S.won.won && S.won.won.length ? S.won.won.length + ' found' : 'Possible partners who need local community benefit', wonBody()) +
       row('trusts', 'Trusts to write to', S.trusts && S.trusts.trusts ? S.trusts.trusts.length + ' found' : 'Grant-making charities in your area, including those with no website', trustsBody()) +
       row('owed', 'Money you may already be owed', un === OWED.length ? 'A five-minute check of reliefs and schemes' : left ? left + ' to look into' : un ? un + ' left to answer' : 'All answered', owedBody());
     if (p.dataset.h !== h) { var f = document.activeElement && document.activeElement.id === 'fp-peers' ? document.activeElement.value : null; p.dataset.h = h; p.innerHTML = h; if (f != null && $('fp-peers')) { $('fp-peers').value = f; $('fp-peers').focus(); } }
@@ -172,7 +172,7 @@
     S.peersBusy = true; S.peersMsg = ''; paint();
     try { keep('peers', names); await saveSettings({ bd_peers: names }); } catch (e) { /* kept on this browser */ }
     if (!names.length) { keep('peersResult', null); S.peersBusy = false; S.peersMsg = 'Cleared.'; paint(); return; }
-    try { var r = await post({ action: 'peers', names: names }); if (r && r.ok) { keep('peersResult', r); S.peersMsg = r.funders.length ? '' : ''; } else S.peersMsg = (r && r.error) || 'Couldn’t look that up just now.'; }
+    try { var r = await post({ action: 'peers', names: names }); if (r && r.ok) keep('peersResult', r); else S.peersMsg = (r && r.error) || 'Couldn’t look that up just now.'; }
     catch (e) { S.peersMsg = 'Couldn’t look that up just now: ' + (e.message || e); }
     S.peersBusy = false; paint();
   };
@@ -234,7 +234,7 @@
     var w = load('watch'), today = A().today();
     if (w && w.date === today) { alerts = w.alerts || []; return; }
     var s = typeof bdSetupGet === 'function' ? bdSetupGet() : {};
-    var saved = (typeof _bdSavedList === 'function' ? _bdSavedList() : []).map(function (x) { return { funder: x.funder, programme: x.programme, url: x.url }; }).filter(function (x) { return x.url; });
+    var saved = (typeof _bdSavedList === 'function' ? _bdSavedList() : []).map(function (x) { var o = (x && x.o) || x || {}; return { funder: o.funder, programme: o.programme, url: o.url }; }).filter(function (x) { return /^https?:\/\//i.test(x.url || ''); });
     if (!saved.length && !(s.what || []).length) { keep('watch', { date: today, alerts: [] }); return; }
     try { var r = await post({ action: 'watch', saved: saved, what: s.what || [], area: s.area || '', since: w && w.date });
       alerts = (r && r.alerts) || []; keep('watch', { date: today, alerts: alerts });

@@ -103,7 +103,10 @@ async function actPeers(body) {
     const o = await orgIdFor(n);
     if (!o) { peers.push({ asked: n, found: false }); continue; }
     const g = await received(o.orgId);
-    peers.push({ asked: n, name: o.name, orgId: o.orgId, found: !!g, grants: g || [] });
+    // a charity number was typed: take the charity's name from its own grants
+    let name = o.name;
+    if (g && g.length && (name === n) && /^[\dA-Z-]+$/i.test(n.replace(/\s/g, ''))) { const r0 = (((g[g.length - 1].data || g[g.length - 1]).recipientOrganization) || [])[0]; if (r0 && r0.name) name = String(r0.name).slice(0, 120); }
+    peers.push({ asked: n, name, orgId: o.orgId, found: !!g, grants: g || [] });
   }
   const since = new Date(Date.now() - 5 * 365 * DAY).toISOString().slice(0, 10);
   const funders = funderTable(peers.filter(p => p.found), since).slice(0, 25);
@@ -193,8 +196,9 @@ async function actWatch(body) {
   if (kws.length) {
     const since = /^\d{4}-\d{2}-\d{2}/.test(String(body.since || '')) ? new Date(body.since) : new Date(Date.now() - 7 * DAY);
     const c = { types: ['Contract'], statuses: ['Open'], keyword: kws[0], publishedFrom: since.toISOString() }; if (region) c.regions = region;
-    const r = await cfSearch(c, 10);
-    if (r.items.length) alerts.push({ lvl: 'info', kind: 'contracts', text: r.items.length + ' new public contract' + (r.items.length === 1 ? '' : 's') + ' for "' + kws[0] + '"' + (region ? ' in ' + region : '') + ': ' + r.items.slice(0, 2).map(n => String(n.title || '').slice(0, 70)).join('; ') });
+    const r = await cfSearch(c, 10), today = new Date().toISOString().slice(0, 10);
+    const fresh = r.items.filter(n => !n.deadlineDate || String(n.deadlineDate).slice(0, 10) >= today);      // only ones still open
+    if (fresh.length) alerts.push({ lvl: 'info', kind: 'contracts', text: fresh.length + ' new public tender' + (fresh.length === 1 ? '' : 's') + ' for "' + kws[0] + '"' + (region ? ' in ' + region : '') + ': ' + fresh.slice(0, 2).map(n => String(n.title || '').slice(0, 70)).join('; ') });
   }
   return { ok: true, alerts, checked: saved.length, at: new Date().toISOString() };
 }

@@ -2,6 +2,7 @@
 Newest first. The Sentinel reads this every morning and logs what shipped in the last 7 days.
 
 ## 2026-12-02
+- Bug sweep of the new Find funding (demo account): the daily watch now reads your saved funds (it was skipping them); a charity typed as a number shows by its name; new-tender alerts leave out ones already past their deadline; a community foundation with 'County' in its name is filed under trusts, not councils
 - Bids, for everyone: the costs answer no longer cuts a budget line off mid-word or lists a blank £0 line; a costs list that ends on its total is no longer flagged as 'stops mid-sentence'; other funding described as secured is carried into the money sheet as secured
 - Write the bid, for everyone: the 'Still working' message is replaced by a quiet clock under the steps
 - Find funding, for everyone: an empty search now says why (the search could not run, or everything found was taken off after checking) and only says 'No matches' when it ran and found nothing; a funder written two ways, such as 'The National Lottery Community Fund (England)', shows once; and when a funder's site will not let Vorlana read it, the card says so and no longer calls it a broken link
