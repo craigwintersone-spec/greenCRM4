@@ -1785,7 +1785,8 @@ function _bdProgWords(p) {
     .filter(w => w && !/^(the|and|of|for|a|an|in|to|grant|grants|fund|funds|funding|programme|program|scheme|strand|including|national|lottery)$/.test(w)))].sort().join(' ');
 }
 function _bdSame(a, b) {                                         // the same opportunity, even if two searches worded it differently
-  if (_bdNorm(a.funder) !== _bdNorm(b.funder)) return false;
+  const fn = t => _bdNorm(String(t || '').replace(/\([^)]*\)/g, ' ').replace(/\b(england|scotland|wales|northern ireland|uk|united kingdom)\b/gi, ' '));
+  if (fn(a.funder) !== fn(b.funder)) return false;
   const x = _bdProgWords(a.programme), y = _bdProgWords(b.programme);
   if (x === y || !x || !y) return true;
   const xs = x.split(' '), ys = y.split(' '), small = xs.length <= ys.length ? xs : ys, big = xs.length <= ys.length ? ys : xs;
@@ -1838,7 +1839,7 @@ function _bdCardHTML(o, key, mode) {
       ((g.localExamples || [])[0] ? '<br>e.g. ' + g.localExamples.slice(0, 2).map(x => escapeHTML(x.recipient) + (x.amount ? ' (£' + x.amount.toLocaleString('en-GB') + ')' : '')).join(', ') : '') +
       ' <a href="' + escapeHTML(g.source || 'https://www.threesixtygiving.org') + '" target="_blank" rel="noopener" style="color:inherit;font-size:11px">360Giving</a></div>' : '') +
     (o.catch ? '<div class="bd-warnline" style="margin-top:0">Worth knowing: ' + escapeHTML(o.catch) + '</div>' : '') +
-    (o.checked ? '<div class="bd-ok">✓ ' + escapeHTML(o.checked) + '</div>' : o.linkBroken ? '<div class="bd-warnline">Their link didn\'t open — check it</div>' : o.checkRan ? '<div class="bd-warnline">Couldn\'t confirm it\'s open — check their page</div>' : '') +
+    (o.checked ? '<div class="bd-ok">✓ ' + escapeHTML(o.checked) + '</div>' : o.linkBroken ? '<div class="bd-warnline">Their link didn\'t open — check it</div>' : o.noRead ? '<div class="bd-warnline">Their site wouldn\'t let Vorlana read the page — open it to check</div>' : o.checkRan ? '<div class="bd-warnline">Couldn\'t confirm it\'s open — check their page</div>' : '') +
     (o.eligibility ? '<details style="margin-bottom:6px"><summary>Who can apply</summary><div style="font-size:12.5px;color:var(--txt2);margin-top:4px;line-height:1.5">' + escapeHTML(o.eligibility) + '</div></details>' : '') +
     '<div class="bd-acts"><button class="btn btn-p btn-sm" type="button" onclick="pullFunderForm(\'' + key + '\')">Write the bid</button>' +
       (mode === 'saved' ? '<button class="bd-link" type="button" onclick="bdUnsave(\'' + escapeHTML(_bdKey(o)) + '\')">Remove</button>'
@@ -2095,7 +2096,7 @@ async function _bdResearch() {
     const top = items.filter(o => !o.skipCheck).slice(0, 20);
     let pages = [];
     try { const r = await _postJSON('/api/fetch-form', { action: 'check', urls: top.map(o => /^https?:\/\//i.test(o.url || '') ? o.url : '') }); pages = (r && r.pages) || []; } catch (e) { pages = []; }
-    top.forEach((o, i) => { const pg = pages[i]; if (pg && o.url && !pg.ok) o.linkBroken = true; });
+    top.forEach((o, i) => { const pg = pages[i]; if (!pg || !o.url || pg.ok) return; if (pg.status === 404 || pg.status === 410) o.linkBroken = true; else o.noRead = true; });   // 404: the link is wrong. Anything else: their site would not let Vorlana read it
     const listing = top.map((o, i) => '#' + i + ' ' + (o.funder || '') + ' — ' + (o.programme || '') + ' | said deadline: ' + (o.deadline || '?') + ' | said value: ' + (o.value || '?') +
       '\nTHEIR PAGE: ' + ((pages[i] && pages[i].text) ? _bdExcerpt(pages[i].text) : '(page did not open)')).join('\n\n');
     const raw = await callClaude('You check UK funding opportunities for a grants adviser. Today is ' + today + '. For each numbered opportunity, use THEIR PAGE text (if it opened) to decide: ' +

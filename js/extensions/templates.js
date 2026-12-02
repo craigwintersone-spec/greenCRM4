@@ -106,7 +106,7 @@
   function skip(el) {
     if (!el || el.nodeType !== 1) return true;
     if (el.tagName === 'OPTION' && !el.hasAttribute('value')) return true;      // the option's words are its value
-    return !!el.closest('[data-tpl-skip],script,style,textarea,[contenteditable="true"],#modal-evqr');
+    return !!el.closest('[data-tpl-skip],script,style,textarea,[contenteditable="true"],#modal-evqr,#page-bd');   // Find funding keeps its own words: a public contract there is not a grant
   }
   function walk(root) {
     if (!rules.length || !root) return;
