@@ -2307,8 +2307,15 @@ async function pullFunderForm(key) {
     bdShowSection(2);
     note('');
     show(0, 'Looking on their website…');
-    // a gentle nudge if it's slow, so it never looks stuck
-    watchdog = setTimeout(() => note('Still working — funder sites and the AI can be slow. You can wait, or <a href="#" onclick="bdManualStart();return false" style="color:var(--em);font-weight:600">upload their form instead</a>.'), 60000);
+    // a quiet clock under the steps, so a long write never looks stuck
+    const t0 = Date.now();
+    const tick = () => {
+      const host = $('bd-pull-steps'); if (!host) return;
+      let el = $('bd-pull-time'); if (!el) { el = document.createElement('div'); el.id = 'bd-pull-time'; el.style.cssText = 'font-size:12.5px;color:var(--txt3);margin-top:8px;text-align:center'; host.parentNode.insertBefore(el, host.nextSibling); }
+      const sec = Math.round((Date.now() - t0) / 1000);
+      el.textContent = sec < 20 ? '' : 'Working for ' + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0') + '. A full bid usually takes two to four minutes.';
+    };
+    watchdog = setInterval(tick, 1000);
     window._eoiOnProgress = (i, n) => { steps[2].meta = i < 0 ? 'Planning the bid' : (i + ' of ' + n + ' answers written'); show(2, 'Writing every answer from your project, records and their criteria'); };
 
     const found = await _findFunderForm(o, name);
@@ -2342,7 +2349,7 @@ async function pullFunderForm(key) {
       note((e && e.message === 'NO_QUESTIONS' ? 'We couldn\'t find an application form or questions for <b>' + escapeHTML(name) + '</b> on their website.' : 'Something went wrong getting the form' + (e && e.message ? ' <span style="color:var(--txt3)">(' + escapeHTML(e.message) + ')</span>' : '') + '.') +
         '<br>No problem — upload their form, paste their questions, or write from their brief below.' + (o.url ? ' <a href="' + escapeHTML(o.url) + '" target="_blank" rel="noopener" style="color:var(--em);font-weight:600">Open their page ↗</a>' : ''), 'warn');
     }
-  } finally { if (watchdog) clearTimeout(watchdog); }
+  } finally { if (watchdog) clearInterval(watchdog); const tm = $('bd-pull-time'); if (tm) tm.remove(); }
 }
 var startEOIFromOpportunity = pullFunderForm;      // older buttons and bookmarks keep working
 
