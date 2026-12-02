@@ -302,6 +302,7 @@ textarea{min-height:88px;resize:vertical}
 var API = '/api/event-checkin';
 var params = new URLSearchParams(location.search);
 var TOKEN = params.get('t') || '';
+var AUD = /^(people|volunteers)$/.test(params.get('for') || '') ? params.get('for') : '';   // a code printed for one group: people coming to sessions, or volunteers
 var QUESTIONS = [];
 var FACES = ['😞', '🙁', '😐', '🙂', '😄'];
 var $ = function (id) { return document.getElementById(id); };
@@ -423,7 +424,7 @@ function call(action, payload) {
   return fetch(API, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(Object.assign({ action: action, token: TOKEN, eventId: CHOSEN_EVENT || undefined }, payload || {}))
+    body: JSON.stringify(Object.assign({ action: action, token: TOKEN, eventId: CHOSEN_EVENT || undefined, for: AUD || undefined }, payload || {}))
   }).then(function (r) {
     return r.json().catch(function () { throw new Error('Something went wrong. Please try again.'); })
       .then(function (j) {
@@ -464,6 +465,10 @@ function boot() {
       var ev = j.event || {};
       setupPlace(ev, j.site);
       var site = j.mode === 'site';
+      if (site && AUD === 'people') {        // the people's code on a day with no session
+        $('invalid-msg').textContent = 'There\u2019s no session on today. This code is for people coming to our sessions, so please scan it again when you\u2019re here for one.';
+        show('s-invalid'); return;
+      }
       $('ev-name').textContent = site ? (ev.org_name || 'Volunteer sign-in') : (ev.name || 'Event');
       $('ev-switch').style.display = CHOSEN_EVENT ? 'inline-block' : 'none';
       var bits = [];
@@ -476,8 +481,8 @@ function boot() {
 
       buildStars($('st-wb'), 'wb', FACES);
       setupVolunteer(j.volunteer);
-      if (site) {
-        // Site QR — volunteers only, no feedback form
+      if (site || AUD === 'volunteers') {
+        // Volunteers only: the site QR on a day with no session, or the volunteers' own code (which still links hours to today's session)
         $('tabs').style.display = 'none';
         $('pane-fb').style.display = 'none';
         openTab('vol');
@@ -487,6 +492,7 @@ function boot() {
         if (setupCheckin(j.checkin)) { openTab('ci'); bkSetup(j.event && j.event.id); if (ciCheckedInToday()) ciShowChoice(); }   // arriving: check in. Already checked in on this phone today: a choice
         $('fb-optin-wrap').style.display = orgCollectsContacts() ? '' : 'none';
       }
+      if (AUD === 'people') { $('tab-vol').style.display = 'none'; $('pane-vol').style.display = 'none'; }   // no volunteer option on the people's code
       try { var saved = localStorage.getItem('vorlana-who'); if (saved) $('vol-who').value = saved; } catch (e) {}
       show('s-main');
     })
@@ -665,7 +671,7 @@ $('ci-go').addEventListener('click', function () {
 });
 function ciDone() {
   doneScreen('You\u2019re checked in', 'Enjoy the session. Scan the same code at the end to tell us how it went.', true);
-  $('done-again').textContent = 'Next person on this phone'; $('done-vol').style.display = 'flex'; window.__ciDone = true;
+  $('done-again').textContent = 'Next person on this phone'; $('done-vol').style.display = AUD === 'people' ? 'none' : 'flex'; window.__ciDone = true;
 }
 $('done-vol').addEventListener('click', function () { window.__ciDone = false; show('s-main'); openTab('vol'); var c = $('vi-card'); if (c && c.scrollIntoView) c.scrollIntoView({ block: 'start' }); });
 

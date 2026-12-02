@@ -53,11 +53,17 @@ function loadQRLib() {
 // ── URL for an event's public page ─────────────────────────
 function eventUrl(token) {
   var base = window.location.origin + window.location.pathname.replace(/[^/]*$/, '');
-  return base + 'event.html?t=' + encodeURIComponent(token);
+  return base + 'event.html?t=' + encodeURIComponent(token) + (_aud ? '&for=' + _aud : '');
 }
 
 // ── Modal ──────────────────────────────────────────────────
 var _cur = null; // { id, name, date, token, enabled }
+var _aud = '';    // '' = everyone (one code does it all) · 'people' = people coming to sessions only · 'volunteers' = volunteers only
+var AUD_NOTE = {
+  '': 'One code for everyone: people check in and give feedback, and volunteers sign in.',
+  people: 'For people coming to your sessions: check in and give feedback. No volunteer option.',
+  volunteers: 'For volunteers only: sign in and out. On a session day their hours are linked to that session.'
+};
 
 function injectModal() {
   if ($('modal-evqr')) return;
@@ -71,6 +77,12 @@ function injectModal() {
       '<div id="evqr-site-row" style="display:none;margin-bottom:14px"><label>Place name</label>' +
         '<div style="display:flex;gap:6px"><input id="evqr-site-name" placeholder="e.g. The garden"/>' +
         '<button class="btn btn-ghost btn-sm" id="evqr-site-save">Save</button></div></div>' +
+      '<div style="margin-bottom:14px"><label>Which code</label>' +
+        '<div id="evqr-aud" role="radiogroup" aria-label="Which code" style="display:flex;gap:6px;flex-wrap:wrap">' +
+          '<button type="button" class="btn btn-sm" data-aud="" role="radio">Everyone</button>' +
+          '<button type="button" class="btn btn-sm" data-aud="people" role="radio">People at sessions</button>' +
+          '<button type="button" class="btn btn-sm" data-aud="volunteers" role="radio">Volunteers</button>' +
+        '</div><div id="evqr-aud-note" style="font-size:12px;color:var(--txt2);margin-top:6px;line-height:1.5"></div></div>' +
 
       '<div style="display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap">' +
         '<div style="background:#fff;padding:12px;border:1px solid var(--border);border-radius:10px;flex-shrink:0">' +
@@ -108,6 +120,16 @@ function injectModal() {
   $('evqr-print').addEventListener('click', printPoster);
   $('evqr-toggle').addEventListener('click', toggleEnabled);
   $('evqr-site-save').addEventListener('click', renameSite);
+  Array.prototype.forEach.call($('evqr-aud').querySelectorAll('button'), function (b) {
+    b.addEventListener('click', function () { _aud = b.getAttribute('data-aud'); paintAud(); if (_cur) drawQR(); });
+  });
+}
+function paintAud() {
+  Array.prototype.forEach.call($('evqr-aud').querySelectorAll('button'), function (b) {
+    var on = b.getAttribute('data-aud') === _aud;
+    b.className = 'btn btn-sm ' + (on ? 'btn-p' : 'btn-ghost'); b.setAttribute('aria-checked', on ? 'true' : 'false');
+  });
+  $('evqr-aud-note').textContent = AUD_NOTE[_aud];
 }
 
 var DESC = {
@@ -118,6 +140,7 @@ var DESC = {
          'On a day you\'ve added an event for, this SAME code quietly becomes that event\'s page — attendee feedback and all — with nothing to print or swap. Add the event, the QR just knows.'
 };
 function setMode(kind) {
+  _aud = ''; paintAud();
   $('evqr-desc').textContent = DESC[kind];
   $('evqr-site-row').style.display = kind === 'site' ? 'block' : 'none';
   $('evqr-togdesc').textContent = kind === 'site'
@@ -256,7 +279,7 @@ function downloadQR() {
   var slug = String(_cur.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'event';
   var a = document.createElement('a');
   a.href = data;
-  a.download = (_cur.kind === 'site' ? 'volunteer-signin-qr-' : 'event-qr-') + slug + '.png';
+  a.download = (_aud === 'people' ? 'people-qr-' : _aud === 'volunteers' ? 'volunteers-qr-' : _cur.kind === 'site' ? 'volunteer-signin-qr-' : 'event-qr-') + slug + '.png';
   document.body.appendChild(a); a.click(); document.body.removeChild(a);
 }
 
@@ -291,9 +314,13 @@ function printPoster() {
       '<h1>' + esc(_cur.name) + '</h1>' +
       (dateStr ? '<div class="date">' + esc(dateStr) + '</div>' : '') +
       (data ? '<div class="qr"><img src="' + data + '" width="300" height="300"/></div>' : '') +
-      '<div class="ask">' + (_cur.kind === 'site' ? 'Volunteers — scan me' : 'Scan me') + '</div>' +
+      '<div class="ask">' + (_aud === 'people' ? 'Here for a session? Scan me' : (_aud === 'volunteers' || (_cur.kind === 'site' && !_aud)) ? 'Volunteers — scan me' : 'Scan me') + '</div>' +
       '<div class="lines">' +
-        (_cur.kind === 'site'
+        (_aud === 'people'
+          ? '👋 Check in when you arrive<br/>📝 Tell us how it went before you leave'
+          : _aud === 'volunteers'
+          ? '🙋 Volunteering today? Check in when you arrive<br/>👋 and check out when you leave<br/>New here? Scan and sign yourself up'
+          : _cur.kind === 'site'
           ? '🙋 Volunteering today? Check in when you arrive<br/>👋 and check out when you leave<br/>New here? Scan and sign yourself up'
           : '📝 Tell us how today went<br/>🙋 Volunteers — check in &amp; out here') +
       '</div>' +

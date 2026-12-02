@@ -394,6 +394,10 @@ module.exports = async function handler(req, res) {
             date: ev.event_date || null, location: ev.location || '', questionIds: ev.question_ids || null, type: ev.type || '' };
   }
   if (ctx.mode === 'choose' && action !== 'info') return bad(res, 'Please choose today\u2019s session first.');
+  // The same code can be printed for one group only (?for=people or ?for=volunteers): it then does that group's job and nothing else
+  const aud = body.for === 'people' ? 'people' : body.for === 'volunteers' ? 'volunteers' : '';
+  if (aud === 'people' && ['checkin', 'checkout', 'volunteer_interest'].includes(action)) return bad(res, 'This code is for people coming to our sessions. Volunteers have their own code: please ask a member of staff.');
+  if (aud === 'volunteers' && ['arrive', 'attend', 'feedback'].includes(action)) return bad(res, 'This code is for volunteers. To check in to a session or give feedback, please use the other code.');
 
   try {
     // ── info ────────────────────────────────────────────────
