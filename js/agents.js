@@ -3307,6 +3307,7 @@ function _bdOver(q, t) { return q.charLimit ? String(t).length > q.charLimit : q
 function _bdCutOff(t) {
   const x = String(t || '').trim(); if (_wordCount(x) < 25) return false;
   const last = x.split('\n').filter(l => l.trim()).pop() || '';
+  if (/(£\s?[\d,.]+\s?k?|\d[\d,.]*%?)\s*$/i.test(last) && /:|\btotal\b/i.test(last)) return false;      // "Total requested: £10,500" ends a costs list properly
   return !/[.!?…:;)"'”’\]]\s*$/.test(x) && !/^\s*([-•*]|\d+[.)])\s/.test(last);
 }
 const _BD_PEOPLE_RE = () => /\b(at least )(\d[\d,]*)( (?:more |extra )?(?:referred |new |local )?(?:people|participants|walkers|residents|families|children|young people|adults)\b)(?!\s+(?:will be|to be|who will be|are)\s+trained)(?![^.]{0,40}\bvolunteer)/gi;
@@ -3379,6 +3380,13 @@ function _bdFactsBundle() {
 }
 // ── The money: one sheet that every answer must match. The code does the adding up, never the AI. ──
 function _bdGBP(n) { return '£' + Math.round(+n || 0).toLocaleString('en-GB'); }
+// A budget line's name, kept whole: if it is too long it ends at the last full item or word, never mid-word
+function _bdLineName(t) {
+  let x = String(t || '').replace(/\s+/g, ' ').trim(); if (x.length <= 110) return x;
+  x = x.slice(0, 110); const cut = Math.max(x.lastIndexOf(', '), x.lastIndexOf('; '), x.lastIndexOf(' and '));
+  x = cut > 50 ? x.slice(0, cut) : x.slice(0, x.lastIndexOf(' '));
+  return x.replace(/[\s,;:(–-]+$/, '').replace(/\s+(and|or|for|of|the|to|with)$/i, '');
+}
 function _bdMoneySig(m) { return m ? JSON.stringify([m.ask, m.total, m.people || 0, m.cover, (m.other || []).map(o => [o.from, o.amount, o.secured]), (m.lines || []).map(l => [l.line, l.amount])]) : ''; }
 function _bdMoneyFromPlan(plan) {
   const f = (plan && plan.facts) || {}, pick = re => { const k = Object.keys(f).find(x => re.test(x)); return k ? _bdNum(String(f[k]).replace(/£/g, '')) : null; };
@@ -3389,11 +3397,11 @@ function _bdMoneyFromPlan(plan) {
   let total = pick(/total (project )?cost|project cost|total budget/i) || fromProj(/Total cost:\s*([^.]+)/i) || ask;
   if (total < ask) total = ask;
   const otherTxt = (/Other funding:\s*([^.]+)/i.exec(proj) || [])[1] || '';
-  const lines = (plan && Array.isArray(plan.budget) ? plan.budget : []).filter(b => b && b.line && +b.amount > 0).map(b => ({ line: String(b.line).slice(0, 80), amount: Math.round(+b.amount) }));
+  const lines = (plan && Array.isArray(plan.budget) ? plan.budget : []).filter(b => b && b.line && +b.amount > 0).map(b => ({ line: _bdLineName(b.line), amount: Math.round(+b.amount) })).filter(l => l.line);
   const sum = lines.reduce((a, l) => a + l.amount, 0);
   const people = pick(/people|beneficiar|participants|reach/i);
   return { ask: Math.round(ask), total: Math.round(total), people: people && people > 1 ? Math.round(people) : null, syncedPeople: people && people > 1 ? Math.round(people) : null, cover: sum && Math.abs(sum - ask) <= Math.abs(sum - total) ? 'grant' : 'total',
-    other: total > ask ? [{ from: otherTxt.replace(/£\s*[\d,.]+\s*k?/gi, '').replace(/^\s*(from|of)\s+/i, '').trim().slice(0, 80) || 'Other funding', amount: Math.round(total - ask), secured: false }] : [], lines };
+    other: total > ask ? [{ from: otherTxt.replace(/£\s*[\d,.]+\s*k?/gi, '').replace(/^\s*(from|of)\s+/i, '').trim().slice(0, 80) || 'Other funding', amount: Math.round(total - ask), secured: /\b(secured|awarded|confirmed|in place|already (have|hold|held))\b/i.test(otherTxt) && !/not (yet )?secured|pending|applied for|awaiting|hope/i.test(otherTxt) }] : [], lines };
 }
 function _bdMoneyText(m) {
   if (!m) return '';
@@ -3404,8 +3412,9 @@ function _bdMoneyText(m) {
     ((m.lines || []).length ? '\n- Budget (' + (m.cover === 'grant' ? 'what this grant pays for' : 'the whole project') + '): ' + m.lines.map(l => l.line + ' ' + _bdGBP(l.amount)).join('; ') + '; total ' + _bdGBP(sum) : '');
 }
 function _bdBudgetText(m) {
-  const sum = m.lines.reduce((a, l) => a + (+l.amount || 0), 0);
-  return m.lines.map(l => '- ' + l.line + ': ' + _bdGBP(l.amount)).join('\n') + '\n' + (m.cover === 'grant' ? 'Total requested: ' + _bdGBP(sum) : 'Total project cost: ' + _bdGBP(sum) +
+  const rows = (m.lines || []).filter(l => l && String(l.line || '').trim() && +l.amount > 0);      // a blank or £0 row is not a cost
+  const sum = rows.reduce((a, l) => a + (+l.amount || 0), 0);
+  return rows.map(l => '- ' + String(l.line).trim() + ': ' + _bdGBP(l.amount)).join('\n') + '\n' + (m.cover === 'grant' ? 'Total requested: ' + _bdGBP(sum) : 'Total project cost: ' + _bdGBP(sum) +
     '\nRequested from this funder: ' + _bdGBP(m.ask) + ((m.other || []).length ? '\nOther funding: ' + m.other.map(o => (o.from || 'other funding') + ' ' + _bdGBP(o.amount) + (o.secured ? ' (secured)' : ' (not yet secured)')).join('; ') : ''));
 }
 // What doesn't add up, worked out in code

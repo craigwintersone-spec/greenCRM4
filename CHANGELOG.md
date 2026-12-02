@@ -2,6 +2,8 @@
 Newest first. The Sentinel reads this every morning and logs what shipped in the last 7 days.
 
 ## 2026-12-02
+- Bids, for everyone: the costs answer no longer cuts a budget line off mid-word or lists a blank £0 line; a costs list that ends on its total is no longer flagged as 'stops mid-sentence'; other funding described as secured is carried into the money sheet as secured
+- Write the bid, for everyone: the 'Still working' message is replaced by a quiet clock under the steps
 - Find funding, for everyone: an empty search now says why (the search could not run, or everything found was taken off after checking) and only says 'No matches' when it ran and found nothing; a funder written two ways, such as 'The National Lottery Community Fund (England)', shows once; and when a funder's site will not let Vorlana read it, the card says so and no longer calls it a broken link
 - Find funding, widened (demo account only): every search now also draws on Vorlana's own funder list (Lottery distributors, well-known trusts, company schemes, landfill funds, match funding and all 48 community foundations, matched to your area, work, size and type), a local search for council, parish, police, NHS and local trust pots, and open public contracts in your region from Contracts Finder
 - Find funding (demo account only): 'Who funds charities like you'. Name up to five similar charities and Vorlana lists who has funded them, from 360Giving's open grants data, and adds those funders to every search
