@@ -3837,35 +3837,77 @@ function renderEOIGaps() {
       : (function () {
           const sg = sugg && sugg[i], kept = typed[g.ask] || (fact(g.ask) && saved[fact(g.ask)]) || '';
           return '<div class="bd-gi"><span class="bd-ck" style="cursor:default"></span><div class="tx">' + escapeHTML(g.ask) + '<small>' + where(g) + '</small>' +
-            '<input id="eoi-gap-' + i + '" value="' + escapeHTML(kept) + '" placeholder="' + escapeHTML(sg && sg.suggest ? 'e.g. ' + sg.suggest : '') + '" oninput="bdGapCheck(' + i + ')" onkeydown="if(event.key===\'Enter\')applyEOIGaps()"/>' +
-            (sg && sg.suggest ? '<div class="bd-sugg"><button type="button" onclick="bdUseSugg(' + i + ')">' + escapeHTML(sg.suggest) + '</button><span>' + (sg.source === 'records' ? 'from your records' : 'typical — check it') + (sg.why ? ' · ' + escapeHTML(sg.why) : '') + '</span></div>'
-              : window._eoiGapSuggesting ? '<div class="bd-sugg"><span><span class="bd-spin"></span> Working out a suggestion…</span></div>' : '') +
+            '<input id="eoi-gap-' + i + '" value="' + escapeHTML(kept) + '" placeholder="" oninput="bdGapCheck(' + i + ');bdGapKeepNote()" onkeydown="if(event.key===\'Enter\')applyEOIGaps()"/>' +
+            (sg && sg.suggest ? '<div class="bd-sugg"><button type="button" onclick="bdUseSugg(' + i + ')">' + escapeHTML(sg.suggest) + '</button><span>from your records' + (sg.why ? ' · ' + escapeHTML(sg.why) : '') + ' · check it\'s still right</span></div>'
+              : sg && sg.guide ? '<div class="bd-sugg"><span>Only you know this. ' + escapeHTML(sg.guide) + '</span></div>'
+              : window._eoiGapSuggesting ? '<div class="bd-sugg"><span><span class="bd-spin"></span> Checking your records…</span></div>' : '') +
             '<div class="bd-gapw" id="eoi-gap-w-' + i + '"></div></div></div>';
         })()).join('') +
     conf.map(q => '<div class="bd-gi"><button type="button" class="bd-ck' + (confirmed[q.id] ? ' y' : '') + '" onclick="bdConfirm(\'' + escapeHTML(q.id) + '\')" aria-label="Done">' + (confirmed[q.id] ? '✓' : '') + '</button><div class="tx">' + (confirmed[q.id] ? '<s>' : '') + 'Only you can confirm: ' + escapeHTML(q.question.slice(0, 120)) + (q.question.length > 120 ? '…' : '') + (confirmed[q.id] ? '</s>' : '') + '<small> · Q' + (_eoiQuestions.indexOf(q) + 1) + '</small></div></div>').join('') +
     (open.length ? '<div style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn btn-p btn-sm" type="button" onclick="applyEOIGaps()">Put these into my answers</button>' +
-      (sugg && sugg.some(x => x && x.suggest) ? '<a href="#" onclick="bdUseSugg(-1);return false" style="font-size:12.5px;color:var(--em);font-weight:600">Use all suggestions</a>' : '') + '<span id="eoi-gap-msg" style="font-size:12px"></span></div>' : '');
+      (sugg && sugg.some(x => x && x.suggest) ? '<a href="#" onclick="bdUseSugg(-1);return false" style="font-size:12.5px;color:var(--em);font-weight:600">Use what\'s in my records</a>' : '') + '<span id="eoi-gap-msg" style="font-size:12px"></span></div>' +
+      '<label id="eoi-gap-keep-row" style="display:none;margin-top:8px;font-size:12px;color:var(--txt2);font-weight:400;text-transform:none;letter-spacing:0;align-items:flex-start;gap:6px;cursor:pointer"><input type="checkbox" id="eoi-gap-keep" checked style="width:15px;height:15px;margin:1px 0 0;flex:none"/><span id="eoi-gap-keep-txt"></span></label>' : '');
   groups.forEach((g, i) => bdGapCheck(i));
+  bdGapKeepNote();
 }
-// A likely answer for each gap: from the records where they give it, otherwise what's typical for an organisation this size and this funder
+// A suggestion for a gap ONLY where the organisation's own FACTS or RECORDS give the answer. A fact only the applicant
+// can know (how many families, the reserves, who signs) is never guessed: a made-up "typical" value reads like a fact, gets
+// accepted, and ends up in a funding bid. For those the applicant gets a line on what the funder expects, and types it themselves.
 async function _bdSuggestGaps(groups) {
   const list = groups.map((g, i) => i + '. ' + g.ask).join('\n');
-  const raw = await callClaude('You help a UK charity finish a funding application. For each numbered gap, suggest the most likely correct answer, in line with this funder\'s requirements and rules. ' +
-    'Use the FACTS and RECORDS where they give the answer (source "records"). Where only the applicant can know it, suggest a realistic, typical value for an organisation of THIS size and income that fits the funder\'s rules (source "typical") — for example reserves of 3 to 6 months\' spending, a match-funding share the funder accepts, a number of sessions that fits the targets already in the bid. Never suggest anything that contradicts the FACTS or the rest of the bid. ' +
-    'Keep each suggestion short — the value itself, ready to drop into a sentence. For number answers also give a plausible range. Skip bank details. ' +
-    'Reply with ONLY a JSON array: [{"i":0,"suggest":"","source":"records","why":"under 10 words","min":null,"max":null}]',
+  const raw = await callClaude('You help a UK charity finish a funding application. For each numbered gap decide whether the FACTS and RECORDS below actually state the answer. ' +
+    'If they do, give it as "suggest", copied or added up from them, complete and never shortened, and set "source":"records". ' +
+    'If they do not, set "suggest":"" and "source":"ask". NEVER make up, estimate or offer a typical, likely or example value for something only the applicant can know: not numbers of people or sessions, not money, not names, addresses, dates or descriptions. An empty suggestion is the right answer whenever you are not reading it straight from the FACTS or RECORDS. ' +
+    'For a gap you leave empty you may add "guide": one plain sentence, under 20 words, on what this funder expects or what kind of answer is needed (for example "Funders usually like to see three to six months\' running costs in reserve"). The guide must not contain a value to copy. ' +
+    'For number answers you may give "min" and "max": the range outside which an answer would be worth double-checking. Skip bank details. ' +
+    'Reply with ONLY a JSON array: [{"i":0,"suggest":"","source":"records","why":"where in the records, under 10 words","guide":"","min":null,"max":null}]',
     'FUNDER: ' + (bdWsFunder() || 'the funder') + '\n' + (_eoiFunderPriorities ? 'WHAT THE FUNDER WANTS AND THEIR RULES:\n' + _eoiFunderPriorities.slice(0, 2500) + '\n' : '') +
     '\n' + _bdFactsBundle().slice(0, 6000) + '\n\nTHE BID SO FAR (short):\n' + _eoiQuestions.map((q, i) => 'Q' + (i + 1) + ' ' + q.question + ': ' + String(_eoiAnswers[q.id] || '').slice(0, 500)).join('\n') + '\n\nGAPS:\n' + list,
-    1200, false, { model: AI_MODELS.smart, long: true, purpose: 'bid_gap_suggest' });
+    1400, false, { model: AI_MODELS.smart, long: true, purpose: 'bid_gap_suggest' });
   const m = String(raw || '').replace(/```json|```/gi, '').match(/\[[\s\S]*\]/);
   const arr = m ? JSON.parse(m[0]) : [];
+  return _bdCleanSuggestions(arr, groups.length);
+}
+// Only what came from the records is ever offered as a value. Anything else is dropped here, whatever the model sent back.
+// A suggestion is used whole or not at all: one too long to show is left out, never cut short.
+function _bdCleanSuggestions(arr, n) {
   const out = [];
-  (Array.isArray(arr) ? arr : []).forEach(x => { const i = +x.i; if (i >= 0 && i < groups.length && x.suggest) out[i] = { suggest: String(x.suggest).slice(0, 140), source: x.source === 'records' ? 'records' : 'typical', why: String(x.why || '').slice(0, 90), min: isFinite(+x.min) && x.min !== null ? +x.min : null, max: isFinite(+x.max) && x.max !== null ? +x.max : null }; });
+  (Array.isArray(arr) ? arr : []).forEach(x => {
+    if (!x) return; const i = +x.i; if (!(i >= 0 && i < n)) return;
+    const fromRecords = x.source === 'records', val = String(x.suggest == null ? '' : x.suggest).trim(), guide = String(x.guide == null ? '' : x.guide).trim(), why = String(x.why == null ? '' : x.why).trim();
+    const o = { suggest: (fromRecords && val && val.length <= 400) ? val : '', source: 'records', why: why.length <= 90 ? why : '', guide: (guide && guide.length <= 200) ? guide : '',
+      min: isFinite(+x.min) && x.min !== null && x.min !== '' ? +x.min : null, max: isFinite(+x.max) && x.max !== null && x.max !== '' ? +x.max : null };
+    if (o.suggest) o.guide = '';
+    if (o.suggest || o.guide || o.min != null || o.max != null) out[i] = o;
+  });
   return out;
+}
+// Which typed answers would be remembered for the next bid. An answer taken unchanged from a suggestion is already in the
+// records, so it is not saved again; only what the person typed themselves is, and only organisation facts (never bank details).
+function _bdGapFactFor(g) {
+  if (/bank|sort code|account (number|name)|roll number/i.test(g.ask)) return null;
+  return _EOI_FACT_KEYS.find(x => x[1].test(g.ask)) || _EOI_FACT_KEYS.find(x => g.covers.some(k => x[1].test(k))) || null;
+}
+function _bdGapTypedFacts() {
+  const groups = window._eoiGapList || [], sugg = (window._eoiGapSugg && window._eoiGapSugg.list) || [], out = [];
+  groups.forEach((g, i) => {
+    const el = $('eoi-gap-' + i), v = el ? el.value.trim() : ''; if (!v) return;
+    const f = _bdGapFactFor(g); if (!f) return;
+    if (sugg[i] && sugg[i].suggest && sugg[i].suggest.trim() === v) return;   // unchanged from the records: nothing new to remember
+    out.push({ key: f[0], label: f[2], value: v });
+  });
+  return out;
+}
+function bdGapKeepNote() {
+  const row = $('eoi-gap-keep-row'), txt = $('eoi-gap-keep-txt'); if (!row || !txt) return;
+  const facts = _bdGapTypedFacts(), names = [...new Set(facts.map(f => f.label))];
+  row.style.display = names.length ? 'flex' : 'none';
+  txt.textContent = names.length ? 'Remember for my next bid: ' + names.join(', ') + '. You can change these in Settings.' : '';
 }
 function bdUseSugg(i) {
   const s = (window._eoiGapSugg && window._eoiGapSugg.list) || [];
   (i < 0 ? s.map((x, k) => k) : [i]).forEach(k => { const el = $('eoi-gap-' + k), x = s[k]; if (el && x && x.suggest && (i >= 0 || !el.value.trim())) { el.value = x.suggest; bdGapCheck(k); } });
+  bdGapKeepNote();
 }
 // Catch numbers that can't be right before they go into the bid
 function _bdNum(v) {
@@ -3908,9 +3950,10 @@ async function applyEOIGaps() {
     const el = $('eoi-gap-' + i); const v = el && el.value.trim(); if (!v) return;
     g.covers.forEach(k => { vals[k] = v; });
     labels.push(g.ask.replace(/\?\s*$/, '') + ': ' + v);
-    const f = (_EOI_FACT_KEYS.find(x => x[1].test(g.ask)) || _EOI_FACT_KEYS.find(x => g.covers.some(k => x[1].test(k))) || [])[0];
-    if (f && !/bank|sort code|account (number|name)|roll number/i.test(g.ask)) facts[f] = v;     // remembered for the next bid
   });
+  // Remembered for the next bid: only what the person typed themselves, and only if they left "Remember for my next bid" ticked
+  const keepBox = $('eoi-gap-keep');
+  if (keepBox && keepBox.checked) _bdGapTypedFacts().forEach(f => { facts[f.key] = f.value; });
   if (!Object.keys(vals).length) return;
   const touched = [];
   _eoiQuestions.forEach(q => {
