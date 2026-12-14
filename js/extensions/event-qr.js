@@ -58,11 +58,12 @@ function eventUrl(token) {
 
 // ── Modal ──────────────────────────────────────────────────
 var _cur = null; // { id, name, date, token, enabled }
-var _aud = '';    // '' = everyone (one code does it all) · 'people' = people coming to sessions only · 'volunteers' = volunteers only
+var _aud = '';    // '' = everyone (one code does it all) · 'people' = people coming to sessions only · 'volunteers' = volunteers only · 'feedback' = the feedback form only, for this one session
 var AUD_NOTE = {
   '': 'One code for everyone: people check in and give feedback, and volunteers sign in.',
   people: 'For people coming to your sessions: check in and give feedback. No volunteer option.',
-  volunteers: 'For volunteers only: sign in and out. On a session day their hours are linked to that session.'
+  volunteers: 'For volunteers only: sign in and out. On a session day their hours are linked to that session.',
+  feedback: 'A link to send after the session, by email or text. It opens the feedback form only, always for this session, from the day itself until 14 days after.'
 };
 
 function injectModal() {
@@ -82,6 +83,7 @@ function injectModal() {
           '<button type="button" class="btn btn-sm" data-aud="" role="radio">Everyone</button>' +
           '<button type="button" class="btn btn-sm" data-aud="people" role="radio">People at sessions</button>' +
           '<button type="button" class="btn btn-sm" data-aud="volunteers" role="radio">Volunteers</button>' +
+          '<button type="button" class="btn btn-sm" data-aud="feedback" role="radio" id="evqr-aud-fb">Feedback link</button>' +
         '</div><div id="evqr-aud-note" style="font-size:12px;color:var(--txt2);margin-top:6px;line-height:1.5"></div></div>' +
 
       '<div style="display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap">' +
@@ -141,6 +143,7 @@ var DESC = {
 };
 function setMode(kind) {
   _aud = ''; paintAud();
+  $('evqr-aud-fb').style.display = kind === 'site' ? 'none' : '';   // a feedback link belongs to one session
   $('evqr-desc').textContent = DESC[kind];
   $('evqr-site-row').style.display = kind === 'site' ? 'block' : 'none';
   $('evqr-togdesc').textContent = kind === 'site'
@@ -279,7 +282,7 @@ function downloadQR() {
   var slug = String(_cur.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'event';
   var a = document.createElement('a');
   a.href = data;
-  a.download = (_aud === 'people' ? 'people-qr-' : _aud === 'volunteers' ? 'volunteers-qr-' : _cur.kind === 'site' ? 'volunteer-signin-qr-' : 'event-qr-') + slug + '.png';
+  a.download = (_aud === 'feedback' ? 'feedback-qr-' : _aud === 'people' ? 'people-qr-' : _aud === 'volunteers' ? 'volunteers-qr-' : _cur.kind === 'site' ? 'volunteer-signin-qr-' : 'event-qr-') + slug + '.png';
   document.body.appendChild(a); a.click(); document.body.removeChild(a);
 }
 
@@ -314,9 +317,11 @@ function printPoster() {
       '<h1>' + esc(_cur.name) + '</h1>' +
       (dateStr ? '<div class="date">' + esc(dateStr) + '</div>' : '') +
       (data ? '<div class="qr"><img src="' + data + '" width="300" height="300"/></div>' : '') +
-      '<div class="ask">' + (_aud === 'people' ? 'Here for a session? Scan me' : (_aud === 'volunteers' || (_cur.kind === 'site' && !_aud)) ? 'Volunteers — scan me' : 'Scan me') + '</div>' +
+      '<div class="ask">' + (_aud === 'feedback' ? 'How was it? Scan me' : _aud === 'people' ? 'Here for a session? Scan me' : (_aud === 'volunteers' || (_cur.kind === 'site' && !_aud)) ? 'Volunteers — scan me' : 'Scan me') + '</div>' +
       '<div class="lines">' +
-        (_aud === 'people'
+        (_aud === 'feedback'
+          ? '📝 Tell us how the session went<br/>It takes two minutes'
+          : _aud === 'people'
           ? '👋 Check in when you arrive<br/>📝 Tell us how it went before you leave'
           : _aud === 'volunteers'
           ? '🙋 Volunteering today? Check in when you arrive<br/>👋 and check out when you leave<br/>New here? Scan and sign yourself up'

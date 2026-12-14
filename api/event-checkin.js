@@ -33,6 +33,8 @@ const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const MAX_SESSION_HOURS = 10;
 // How long after an event its own code still takes feedback (never check-ins).
 const FEEDBACK_DAYS = 7;
+// The feedback link (?for=feedback) is emailed after a session: it always belongs to its own event, and stays open this long.
+const FEEDBACK_LINK_DAYS = 14;
 const RATE = { windowMs: 60 * 1000, max: 20, hits: new Map() };
 
 function setCors(req, res) {
@@ -82,7 +84,7 @@ function bad(res, message, code = 400, extra) {
 const trim = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
 
 // ── context: event or site ─────────────────────────────────
-async function getContext(token) {
+async function getContext(token, aud) {
   if (!token || typeof token !== 'string' || token.length < 12) return null;
   const t = encodeURIComponent(token);
   let evs;
@@ -99,6 +101,14 @@ async function getContext(token) {
                   date: ev.event_date || null, location: ev.location || '', questionIds: ev.question_ids || null, type: ev.type || '' };
     const evDay = ev.event_date ? String(ev.event_date).slice(0, 10) : '';
     const today = londonDay(new Date().toISOString());
+    if (aud === 'feedback') {   // the emailed feedback link: this event's feedback and nothing else, whatever day it is opened
+      own.feedbackOnly = true;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(evDay)) return own;
+      const ago = Math.round((Date.parse(today + 'T12:00:00Z') - Date.parse(evDay + 'T12:00:00Z')) / 86400000);
+      if (ago < 0) return { mode: 'closed', orgId: ev.org_id, name: own.name, date: evDay, fb: 'early' };
+      if (ago > FEEDBACK_LINK_DAYS) return { mode: 'closed', orgId: ev.org_id, name: own.name, date: evDay, fb: 'late' };
+      return own;
+    }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(evDay) || evDay === today) return own;   // its own day (or no date set): exactly as before
     // Not this event's day. Nothing is ever saved to an event on another day.
     const now = await todaysEvent(ev.org_id, ev.location || '');
@@ -120,7 +130,8 @@ async function getContext(token) {
     // all. No event today → falls back to plain volunteer sign-in. Nothing
     // to reprint when a new event is added.
     const today = await todaysEvent(s.org_id, s.name);
-    if (today) { today.siteId = String(s.id); today.siteName = s.name || 'Volunteer sign-in'; return today; }   // same code, both options
+    if (today) { today.siteId = String(s.id); today.siteName = s.name || 'Volunteer sign-in'; if (aud === 'feedback' && today.mode === 'event') today.feedbackOnly = true; return today; }   // same code, both options
+    if (aud === 'feedback') return { mode: 'closed', orgId: s.org_id, name: site.name, date: null, fb: 'none' };
     return site;
   }
   return null;
@@ -408,15 +419,20 @@ module.exports = async function handler(req, res) {
   const action = body.action;
 
   let ctx;
-  try { ctx = await getContext(body.token); }
+  // The same code can be printed for one group only (?for=people or ?for=volunteers), or sent as a feedback link (?for=feedback)
+  const aud = ['people', 'volunteers', 'feedback'].includes(body.for) ? body.for : '';
+  try { ctx = await getContext(body.token, aud); }
   catch (e) {
     console.error('[event-checkin] token lookup failed:', e.message);
     return bad(res, 'Could not check that link. Please try again.', 500);
   }
   if (!ctx) return bad(res, 'This link isn\u2019t valid or has been turned off. Please ask a member of staff for the current QR code.', 404);
   if (ctx.mode === 'closed') {   // an event's own code, scanned on a day that isn't the event's, with no session on today
+    if (ctx.fb === 'none') return bad(res, 'There\u2019s no session on today, so there\u2019s nothing to give feedback on yet.', 410);
     let nice = ctx.date;
     try { nice = new Date(ctx.date + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/London' }); } catch (e) { /* keep the plain date */ }
+    if (ctx.fb === 'early') return bad(res, ctx.name + ' is on ' + nice + '. You can give feedback from that day.', 410);
+    if (ctx.fb === 'late') return bad(res, 'Feedback for ' + ctx.name + ' (' + nice + ') has now closed. Thank you.', 410);
     return bad(res, ctx.upcoming
       ? 'This code is for ' + ctx.name + ' on ' + nice + '. Please scan it again on the day.'
       : 'There\u2019s no session on today. This code was for ' + ctx.name + ' (' + nice + '), which has finished. Please ask a member of staff for today\u2019s code.', 410);
@@ -433,10 +449,10 @@ module.exports = async function handler(req, res) {
     if (!ev.public_token) { ev.public_token = genToken(); try { await sb(`events?id=eq.${ev.id}`, { method: 'PATCH', body: JSON.stringify({ public_token: ev.public_token }) }); } catch (e) { /* non-fatal */ } }
     ctx = { mode: 'event', orgId: ctx.orgId, eventId: String(ev.id), siteId: ctx.siteId || null, siteName: ctx.siteName || '', name: ev.name || 'Event',
             date: ev.event_date || null, location: ev.location || '', questionIds: ev.question_ids || null, type: ev.type || '' };
+    if (aud === 'feedback') ctx.feedbackOnly = true;
   }
   if (ctx.mode === 'choose' && action !== 'info') return bad(res, 'Please choose today\u2019s session first.');
-  // The same code can be printed for one group only (?for=people or ?for=volunteers): it then does that group's job and nothing else
-  const aud = body.for === 'people' ? 'people' : body.for === 'volunteers' ? 'volunteers' : '';
+  if (aud === 'feedback' && !['info', 'feedback'].includes(action)) return bad(res, 'This link is for giving feedback on a session. To check in, please scan the code at the session.');
   if (aud === 'people' && ['checkin', 'checkout', 'volunteer_interest'].includes(action)) return bad(res, 'This code is for people coming to our sessions. Volunteers have their own code: please ask a member of staff.');
   if (aud === 'volunteers' && ['arrive', 'attend', 'feedback'].includes(action)) return bad(res, 'This code is for volunteers. To check in to a session or give feedback, please use the other code.');
 
