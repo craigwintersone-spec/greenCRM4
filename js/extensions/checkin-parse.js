@@ -8,6 +8,8 @@
   function isTitleLine(l, first) {
     return first || /\*\s*$/.test(l) || /\?\s*\*?\s*$/.test(l) || /select all that apply/i.test(l) || /^if you('?re| are| a)\b/i.test(l) || /\(e\.g\.?/i.test(l) || /^(enter|please|tell us|first part|postcode)\b/i.test(l);
   }
+  // "[short answer]", "(free text)", "Your answer" or a row of underscores under a question means "a box to type in", not an answer to pick
+  var PLACEHOLDER = /^(?:[\[(]\s*(?:(?:short|long|free|open)[\s-]*)?(?:answer|text|text\s*box|response|your answer|type here|write here)\s*[\])]|(?:short|long|free|open)[\s-]*(?:answer|text|text\s*box|response)|your answer|type here|write here)\.?$|^[_.…\s-]{3,}$/i;
   function maxAgeOf(opt) {          // "16- 25" -> 25, "65+" -> Infinity, "Prefer not to say" -> null
     var t = String(opt || ''); if (/prefer not/i.test(t)) return null;
     if (/\+/.test(t)) return Infinity;
@@ -35,7 +37,7 @@
       var q = null;
       b.forEach(function (l, i) {
         if (isTitleLine(l, i === 0)) { q = { title: l, options: [] }; qs.push(q); }
-        else if (q) q.options.push(stripBullet(l));
+        else if (q) q.options.push(PLACEHOLDER.test(clean(l)) ? clean(l) : stripBullet(l));   // a row of dashes is a typing box, not a bullet
       });
     });
 
@@ -49,6 +51,7 @@
       if (m && /^(e\.g|if |leave|please|optional)/i.test(m[1].trim())) { hint = m[1].trim(); title = title.slice(0, m.index).trim(); }
       var options = q.options.map(function (o) { return o.replace(/\s*\*\s*$/, ''); }).filter(Boolean), other = false;
       options = options.filter(function (o) { if (/^other\s*:?\s*$/i.test(o)) { other = true; return false; } return true; });
+      options = options.filter(function (o) { return !PLACEHOLDER.test(o); });   // a typing box, not a choice
       var item = { id: 'q' + (++n), label: title, kind: 'text', required: required, options: options, hint: hint };
       if (other) item.other = true;
       if (/location/i.test(title) && /workshop|event|session|today/i.test(title)) { item.role = 'location'; item.kind = 'single'; item.required = false; }   // the event's own location is used

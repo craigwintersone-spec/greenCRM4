@@ -198,7 +198,19 @@ async function getCheckin(ctx) {
   const map = (st.checkin_form_for_type && typeof st.checkin_form_for_type === 'object') ? st.checkin_form_for_type : {};
   if (!form && ctx.type && map[ctx.type]) form = byId(map[ctx.type]);
   if (!form && st.checkin_default) form = byId(st.checkin_default);
-  return { enabled: st.checkin_enabled !== false, orgName: org.name || '', form: form || standard };
+  return { enabled: st.checkin_enabled !== false, orgName: org.name || '', form: ciTidy(form || standard) };
+}
+// A form uploaded with "[short answer]" (or a row of underscores) written under a question used to save that line as the
+// question's only answer, so it showed as a button. Such a question is a text box: put right here for forms already saved.
+const CI_PLACEHOLDER = /^(?:[\[(]\s*(?:(?:short|long|free|open)[\s-]*)?(?:answer|text|text\s*box|response|your answer|type here|write here)\s*[\])]|(?:short|long|free|open)[\s-]*(?:answer|text|text\s*box|response)|your answer|type here|write here)\.?$|^[_.…\s-]{3,}$/i;
+function ciTidy(form) {
+  if (!form || !Array.isArray(form.questions)) return form;
+  return Object.assign({}, form, { questions: form.questions.map(q => {
+    if (!q || q.role || (q.kind !== 'single' && q.kind !== 'multi') || !Array.isArray(q.options)) return q;
+    const real = q.options.filter(o => !CI_PLACEHOLDER.test(String(o).trim()));
+    if (real.length === q.options.length) return q;
+    return real.length ? Object.assign({}, q, { options: real }) : Object.assign({}, q, { kind: 'text', options: [], other: false });
+  }) });
 }
 const publicForm = f => ({ id: f.id, name: f.name, questions: (f.questions || []).filter(q => q && q.role !== 'location').map(q => ({
   id: String(q.id), label: String(q.label || '').slice(0, 300), kind: q.kind || 'text', required: !!q.required, options: Array.isArray(q.options) ? q.options.map(o => String(o).slice(0, 120)).slice(0, 20) : [],
