@@ -209,7 +209,12 @@ function ciTidy(form) {
     if (!q || q.role || (q.kind !== 'single' && q.kind !== 'multi') || !Array.isArray(q.options)) return q;
     const real = q.options.filter(o => !CI_PLACEHOLDER.test(String(o).trim()));
     if (real.length === q.options.length) return q;
-    return real.length ? Object.assign({}, q, { options: real }) : Object.assign({}, q, { kind: 'text', options: [], other: false });
+    if (real.length) return Object.assign({}, q, { options: real });
+    // the same rules the upload reader uses: an email goes to the mailing-list box and is never stored with the anonymous answers
+    const t = String(q.label || '');
+    if (/e-?mail/i.test(t)) return Object.assign({}, q, { kind: 'email', role: 'email', required: false, options: [], other: false });
+    if (/postcode/i.test(t)) return Object.assign({}, q, { kind: 'postcode', options: [], other: false });
+    return Object.assign({}, q, { kind: 'text', options: [], other: false });
   }) });
 }
 const publicForm = f => ({ id: f.id, name: f.name, questions: (f.questions || []).filter(q => q && q.role !== 'location').map(q => ({
