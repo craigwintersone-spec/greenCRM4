@@ -41,7 +41,7 @@
         var by = {};
         ((r && r.funds) || []).forEach(function (f) {
           var lane = /company|landfill|match/.test(f.kind) ? 'Corporate and environmental funders' : 'Trusts, foundations and the Lottery';
-          (by[lane] = by[lane] || []).push({ funder: f.funder, programme: f.programme, deadline: f.deadline, value: f.value, eligibility: f.eligibility, fit: f.fit, url: f.url, score: f.score, catch: f.catch || '', seed: true, kind: f.kind });
+          (by[lane] = by[lane] || []).push({ funder: f.funder, programme: f.programme, deadline: f.deadline, value: f.value, eligibility: f.eligibility, fit: f.fit, url: f.url, score: f.score, catch: f.catch || '', seed: true, kind: f.kind, ask: !!f.ask, skipCheck: !!f.ask });
         });
         Object.keys(by).forEach(function (l) { groups.push({ lane: l, items: by[l] }); });
       }).catch(function () { /* the live searches still stand */ }),
