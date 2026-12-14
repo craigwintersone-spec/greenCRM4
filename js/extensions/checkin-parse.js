@@ -1,7 +1,7 @@
 // js/extensions/checkin-parse.js — turns a pasted or uploaded check-in form into questions (no AI needed for the usual layout)
 // A question is a title line, then its answers one per line. "*" at the end means required. "(Select all that apply)" means several answers.
 // "IF YOU'RE 25 OR UNDER ..." only shows for the age bands up to 25. A "how many under 16s" question adds to the attendance.
-// "[short answer]" under a question means a typing box. A long paragraph or a web link with no question mark is a notice: read, not answered.
+// "[short answer]" under a question means a typing box. A long paragraph (or a line that is only a web address) with no question mark is a notice: read, not answered. Addresses are shown as plain text.
 (function () {
   'use strict';
   function clean(s) { return String(s == null ? '' : s).replace(/\u00a0/g, ' ').replace(/[ \t]+/g, ' ').trim(); }
@@ -67,7 +67,7 @@
       else if (/postcode/i.test(title) && !options.length) item.kind = 'postcode';
       else if (options.length) item.kind = multi ? 'multi' : 'single';
       else if (/^how many/i.test(title)) item.kind = 'number';
-      else if (!required && !/\?\s*$/.test(title) && (/(https?:\/\/|www\.)\S/i.test(title) || title.length > 160)) item.kind = 'info';   // a notice or a link: something to read, nothing to answer
+      else if (!required && !/\?\s*$/.test(title) && (/(https?:\/\/|www\.)\S/i.test(title) || title.length > 160)) item.kind = 'info';   // a notice: something to read, nothing to answer
       if (/book|today|this session|under\s*16|brought you|how many|location/i.test(title)) item.perVisit = true;
       out.push(item);
     });

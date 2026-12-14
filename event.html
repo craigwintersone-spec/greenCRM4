@@ -77,7 +77,7 @@ textarea{min-height:88px;resize:vertical}
 .chs button.on{background:var(--em);border-color:var(--em);color:#fff}
 .divider{border-top:1px solid var(--border);margin:18px 0 14px}
 .faces .star{font-size:22px}
-.ci-q{margin-bottom:18px}.ci-l{font-weight:600;font-size:15px;color:var(--txt);margin-bottom:6px;line-height:1.35}.ci-h{font-size:13px;color:var(--txt3);margin:-2px 0 7px}.ci-req{color:#C84545}.ci-info{background:var(--bg);border-radius:10px;padding:12px 14px;font-size:14px;line-height:1.5;color:var(--txt)}.ci-l a,.ci-h a,.ci-info a{color:inherit;text-decoration:underline;font-weight:600;word-break:break-word}
+.ci-q{margin-bottom:18px}.ci-l{font-weight:600;font-size:15px;color:var(--txt);margin-bottom:6px;line-height:1.35}.ci-h{font-size:13px;color:var(--txt3);margin:-2px 0 7px}.ci-req{color:#C84545}.ci-info{background:var(--bg);border-radius:10px;padding:12px 14px;font-size:14px;line-height:1.5;color:var(--txt)}.ci-info{word-break:break-word}
 .ci-other{margin-top:8px}.ci-fresh{font-size:13px;color:var(--txt3);text-align:center;margin:-6px 0 14px}.ci-fresh a{color:var(--em2);text-decoration:underline}
 .ci-tick{display:flex;gap:10px;align-items:flex-start;font-size:15px;font-weight:600;color:var(--txt);text-transform:none;letter-spacing:0;cursor:pointer;margin:0}
 .ci-tick input{width:20px;height:20px;flex:none;margin:2px 0 0;padding:0}
@@ -437,17 +437,13 @@ function call(action, payload) {
 
 // ── boot ───────────────────────────────────────────────────
 function escapeText(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-// Web addresses in a question or notice become links people can tap: "[words](https://…)", "https://…" or "www.…". Everything else stays plain text.
-function linkify(t) {
-  var s = String(t == null ? '' : t), out = '', last = 0, m;
-  var re = /\[([^\]\n]{1,160})\]\((https?:\/\/[^\s)]+)\)|((?:https?:\/\/|www\.)[^\s<>"')\]]+)/gi;
-  while ((m = re.exec(s))) {
-    var words = m[1], url = m[2] || m[3], tail = '';
-    if (!m[2]) { var tm = /[.,;:!?]+$/.exec(url); if (tm) { tail = tm[0]; url = url.slice(0, -tail.length); } words = url.replace(/^https?:\/\//i, ''); }
-    out += escapeText(s.slice(last, m.index)) + '<a href="' + escapeText(/^www\./i.test(url) ? 'https://' + url : url) + '" target="_blank" rel="noopener noreferrer">' + escapeText(words) + '</a>' + escapeText(tail);
-    last = m.index + m[0].length;
-  }
-  return out + escapeText(s.slice(last));
+// Web addresses are shown as plain text, never as links: the check-in page does not send people to other sites.
+// "[words](https://…)" pasted from a document is tidied to its words (and the address, if the words are something else).
+function plainText(t) {
+  return escapeText(String(t == null ? '' : t).replace(/\[([^\]\n]{1,160})\]\((https?:\/\/[^\s)]+)\)/gi, function (m, words, url) {
+    var bare = function (x) { return String(x).replace(/^https?:\/\//i, '').replace(/\/$/, '').toLowerCase(); };
+    return bare(words) === bare(url) ? words : words + ' (' + url + ')';
+  }));
 }
 function backToSessions() { CHOSEN_EVENT = null; show('s-loading'); boot(); }
 window.addEventListener('popstate', function () { if (CHOSEN_EVENT) backToSessions(); });
@@ -565,8 +561,8 @@ function ciRender() {
     if (!ciVisible(q) || q.role === 'email') return;
     if (CI_CLAIM && (q.role === 'people' || q.role === 'extra_people')) return;   // already counted from the booking
     var val = CI_ANS[q.id], opts = q.options || [], isOther = typeof val === 'string' && /^Other: /.test(val);
-    if (q.kind === 'info') { html += '<div class="ci-q ci-info" data-q="' + escapeText(q.id) + '">' + linkify(q.label) + '</div>'; return; }   // a notice: something to read, nothing to answer
-    html += '<div class="ci-q" data-q="' + escapeText(q.id) + '"><div class="ci-l">' + linkify(q.label) + (q.required ? ' <span class="ci-req">*</span>' : '') + '</div>' + (q.hint ? '<div class="ci-h">' + linkify(q.hint) + '</div>' : '');
+    if (q.kind === 'info') { html += '<div class="ci-q ci-info" data-q="' + escapeText(q.id) + '">' + plainText(q.label) + '</div>'; return; }   // a notice: something to read, nothing to answer
+    html += '<div class="ci-q" data-q="' + escapeText(q.id) + '"><div class="ci-l">' + plainText(q.label) + (q.required ? ' <span class="ci-req">*</span>' : '') + '</div>' + (q.hint ? '<div class="ci-h">' + plainText(q.hint) + '</div>' : '');
     if (q.kind === 'single' || q.kind === 'count' || q.kind === 'multi') {
       var multi = q.kind === 'multi', chosen = multi ? (Array.isArray(val) ? val : []) : [val];
       html += '<div class="chs">' + opts.map(function (o, i) { return '<button type="button" data-o="' + i + '" class="' + (chosen.indexOf(o) >= 0 ? 'on' : '') + '">' + escapeText(o) + '</button>'; }).join('') +

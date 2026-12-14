@@ -10,7 +10,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return (typeof escapeHTML === 'function') ? escapeHTML(String(s == null ? '' : s)) : String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var TXT = 'text-transform:none;letter-spacing:0';
-  var KIND = { single: 'Choose one', multi: 'Choose several', text: 'Short answer', number: 'Number', email: 'Email', postcode: 'Postcode', count: 'Number of under-16s', info: 'Notice or link (no answer)' };
+  var KIND = { single: 'Choose one', multi: 'Choose several', text: 'Short answer', number: 'Number', email: 'Email', postcode: 'Postcode', count: 'Number of under-16s', info: 'Notice (no answer)' };
   var Q_MAX = 600, INFO_MAX = 1000;   // how long a question, and a notice, can be
   var EDIT_KINDS = ['single', 'multi', 'text', 'number', 'email', 'postcode', 'info'];
 
@@ -198,7 +198,7 @@
       '<div style="max-height:420px;overflow:auto;padding-right:4px">' + shown.map(function (q, i) {
         var fixedKind = q.kind === 'count' || q.role === 'email' || q.role === 'people', hasOpts = q.kind === 'single' || q.kind === 'multi' || q.kind === 'count';
         return '<div class="vlce-q" data-id="' + esc(q.id) + '" style="border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:8px;background:#fff">' +
-          '<textarea class="vlce-label" maxlength="' + (q.kind === 'info' ? INFO_MAX : Q_MAX) + '" oninput="vlceCount(this)" placeholder="' + (q.kind === 'info' ? 'The words people will read. A web address becomes a link they can tap.' : 'The question') + '" style="font-weight:600;font-size:14px;margin-bottom:2px;min-height:' + (String(q.label || '').length > 90 ? 96 : 44) + 'px">' + esc(q.label) + '</textarea>' +
+          '<textarea class="vlce-label" maxlength="' + (q.kind === 'info' ? INFO_MAX : Q_MAX) + '" oninput="vlceCount(this)" placeholder="' + (q.kind === 'info' ? 'The words people will read, such as a welcome or a privacy note. Nothing to answer.' : 'The question') + '" style="font-weight:600;font-size:14px;margin-bottom:2px;min-height:' + (String(q.label || '').length > 90 ? 96 : 44) + 'px">' + esc(q.label) + '</textarea>' +
           '<div class="vlce-count" style="font-size:11px;margin:0 0 6px;text-align:right;' + TXT + '">' + countText(String(q.label || '').length, q.kind === 'info' ? INFO_MAX : Q_MAX) + '</div>' +
           '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--txt2);' + TXT + '">' +
             (fixedKind ? '<span style="padding:2px 8px;background:var(--bg);border-radius:6px">' + esc(KIND[q.kind] || q.kind) + (q.kind === 'count' ? ' &middot; counts towards attendance' : '') + '</span>' :
@@ -240,7 +240,7 @@
       var q = asked[i]; q.label = String(q.label || '').replace(/\s+/g, ' ').trim();
       if (!q.label) { err.textContent = 'Every question needs some wording.'; return; }
       var mx = q.kind === 'info' ? INFO_MAX : Q_MAX;
-      if (q.label.length > mx) { err.textContent = '\u201c' + q.label.slice(0, 50) + '\u2026\u201d is ' + q.label.length + ' characters. The limit is ' + mx + ', so please shorten it' + (q.kind === 'info' ? '.' : ', or change its type to \u201cNotice or link\u201d.'); return; }
+      if (q.label.length > mx) { err.textContent = '\u201c' + q.label.slice(0, 50) + '\u2026\u201d is ' + q.label.length + ' characters. The limit is ' + mx + ', so please shorten it' + (q.kind === 'info' ? '.' : ', or change its type to \u201cNotice\u201d.'); return; }
       if ((q.kind === 'single' || q.kind === 'multi') && (q.options || []).length < 2) { err.textContent = '\u201c' + q.label.slice(0, 50) + '\u201d needs at least two answers.'; return; }
     }
     btn.disabled = true; btn.textContent = 'Saving\u2026';
