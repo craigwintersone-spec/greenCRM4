@@ -1,6 +1,10 @@
 # Vorlana changelog
 Newest first. The Sentinel reads this every morning and logs what shipped in the last 7 days.
 
+## 2026-12-14
+
+- **Fix: an old event QR code can no longer save to the wrong event.** An event's own code only works for that event on its own day. Scanned on another day it becomes today's session if one is on; with no session on, it takes feedback only for 7 days after the event, then shows "no session on today". A code scanned before its event's day says to scan again on the day. The permanent place code is unchanged. "Today" is now the UK's day, not UTC. (`api/event-checkin.js`, `event.html`)
+
 ## 2026-12-02
 - QR codes, for everyone: the QR window has a 'Which code' choice. 'Everyone' is the one code as before. 'People at sessions' prints a code for check-in and feedback with no volunteer option (on a day with no session it says so). 'Volunteers' prints a sign-in code for volunteers only, which still links their hours to the day's session. The poster's wording follows the choice, and the server refuses anything a code isn't for. Codes already printed keep working exactly as before
 - Super admin: an Export button on each organisation downloads everything Vorlana holds for it as one zip: a spreadsheet per kind of record, one file for software or AI agents, and a read-me. Only Vorlana's own administrators can use it. The files are built in your browser, so the records go nowhere else. Sign-in codes, QR link codes and Vorlana's own logs are left out

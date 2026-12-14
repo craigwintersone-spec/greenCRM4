@@ -420,6 +420,7 @@ $('tab-vol').addEventListener('click', function () { openTab('vol'); });
 
 // ── api ────────────────────────────────────────────────────
 var CHOSEN_EVENT = null;
+var FB_ONLY = false;   // true when the code is for a session that has finished
 function call(action, payload) {
   return fetch(API, {
     method: 'POST',
@@ -493,6 +494,7 @@ function boot() {
         $('fb-optin-wrap').style.display = orgCollectsContacts() ? '' : 'none';
       }
       if (AUD === 'people') { $('tab-vol').style.display = 'none'; $('pane-vol').style.display = 'none'; }   // no volunteer option on the people's code
+      if (j.feedback_only && !site && AUD !== 'volunteers') { FB_ONLY = true; $('tabs').style.display = 'none'; $('pane-vol').style.display = 'none'; openTab('fb'); }   // the session has finished: feedback is all that's left
       try { var saved = localStorage.getItem('vorlana-who'); if (saved) $('vol-who').value = saved; } catch (e) {}
       show('s-main');
     })
@@ -671,7 +673,7 @@ $('ci-go').addEventListener('click', function () {
 });
 function ciDone() {
   doneScreen('You\u2019re checked in', 'Enjoy the session. Scan the same code at the end to tell us how it went.', true);
-  $('done-again').textContent = 'Next person on this phone'; $('done-vol').style.display = AUD === 'people' ? 'none' : 'flex'; window.__ciDone = true;
+  $('done-again').textContent = 'Next person on this phone'; $('done-vol').style.display = (AUD === 'people' || FB_ONLY) ? 'none' : 'flex'; window.__ciDone = true;
 }
 $('done-vol').addEventListener('click', function () { window.__ciDone = false; show('s-main'); openTab('vol'); var c = $('vi-card'); if (c && c.scrollIntoView) c.scrollIntoView({ block: 'start' }); });
 

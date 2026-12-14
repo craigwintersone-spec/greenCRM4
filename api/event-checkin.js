@@ -20,12 +20,19 @@
 //     person volunteers here — accepted trade-off so volunteers without an
 //     email on file (e.g. imported from a sign-in sheet) can use it.
 //   • Rate limited per IP. Tokens can be turned off from the app.
+//
+// AN EVENT'S OWN CODE ONLY WORKS FOR THAT EVENT ON ITS OWN DAY. Scanned on
+// any other day (an old poster left up, a code printed early) it never saves
+// to the wrong event: it becomes today's session if one is on; otherwise
+// feedback only for FEEDBACK_DAYS after the event; otherwise it is closed.
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 // A session longer than this is treated as a forgotten check-out.
 const MAX_SESSION_HOURS = 10;
+// How long after an event its own code still takes feedback (never check-ins).
+const FEEDBACK_DAYS = 7;
 const RATE = { windowMs: 60 * 1000, max: 20, hits: new Map() };
 
 function setCors(req, res) {
@@ -88,8 +95,17 @@ async function getContext(token) {
   if (Array.isArray(evs) && evs.length) {
     const ev = evs[0];
     if (ev.public_enabled === false) return null;
-    return { mode: 'event', orgId: ev.org_id, eventId: String(ev.id), siteId: null, name: ev.name || 'Event',
-             date: ev.event_date || null, location: ev.location || '', questionIds: ev.question_ids || null, type: ev.type || '' };
+    const own = { mode: 'event', orgId: ev.org_id, eventId: String(ev.id), siteId: null, name: ev.name || 'Event',
+                  date: ev.event_date || null, location: ev.location || '', questionIds: ev.question_ids || null, type: ev.type || '' };
+    const evDay = ev.event_date ? String(ev.event_date).slice(0, 10) : '';
+    const today = londonDay(new Date().toISOString());
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(evDay) || evDay === today) return own;   // its own day (or no date set): exactly as before
+    // Not this event's day. Nothing is ever saved to an event on another day.
+    const now = await todaysEvent(ev.org_id, ev.location || '');
+    if (now) { now.movedFrom = own.name; return now; }                         // a session is on today: the old code becomes today's session
+    const daysAgo = Math.round((Date.parse(today + 'T12:00:00Z') - Date.parse(evDay + 'T12:00:00Z')) / 86400000);
+    if (daysAgo > 0 && daysAgo <= FEEDBACK_DAYS) { own.feedbackOnly = true; return own; }   // just finished: feedback still welcome, check-in closed
+    return { mode: 'closed', orgId: ev.org_id, name: own.name, date: evDay, upcoming: daysAgo < 0 };
   }
   let sites = [];
   try { sites = await sb(`volunteer_sites?public_token=eq.${t}&select=id,org_id,name,public_enabled&limit=1`); }
@@ -113,7 +129,7 @@ async function getContext(token) {
 // Today's event for this organisation, preferring one whose location
 // roughly matches the site's name (so two concurrent sites don't collide).
 async function todaysEvent(orgId, siteName) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = londonDay(new Date().toISOString());   // the UK's day, so a late-evening or summer-time scan lands on the right date
   let evs;
   try {
     evs = await sb(`events?org_id=eq.${orgId}&event_date=eq.${today}&public_enabled=neq.false&select=id,name,event_date,location,type,public_token,public_enabled,question_ids&order=id.asc`);
@@ -380,6 +396,13 @@ module.exports = async function handler(req, res) {
     return bad(res, 'Could not check that link. Please try again.', 500);
   }
   if (!ctx) return bad(res, 'This link isn\u2019t valid or has been turned off. Please ask a member of staff for the current QR code.', 404);
+  if (ctx.mode === 'closed') {   // an event's own code, scanned on a day that isn't the event's, with no session on today
+    let nice = ctx.date;
+    try { nice = new Date(ctx.date + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/London' }); } catch (e) { /* keep the plain date */ }
+    return bad(res, ctx.upcoming
+      ? 'This code is for ' + ctx.name + ' on ' + nice + '. Please scan it again on the day.'
+      : 'There\u2019s no session on today. This code was for ' + ctx.name + ' (' + nice + '), which has finished. Please ask a member of staff for today\u2019s code.', 410);
+  }
 
   // Rare case: two events are on today at the same evergreen QR and the location
   // text doesn't tell them apart — the visitor picks one, then we act on that.
@@ -398,6 +421,8 @@ module.exports = async function handler(req, res) {
   const aud = body.for === 'people' ? 'people' : body.for === 'volunteers' ? 'volunteers' : '';
   if (aud === 'people' && ['checkin', 'checkout', 'volunteer_interest'].includes(action)) return bad(res, 'This code is for people coming to our sessions. Volunteers have their own code: please ask a member of staff.');
   if (aud === 'volunteers' && ['arrive', 'attend', 'feedback'].includes(action)) return bad(res, 'This code is for volunteers. To check in to a session or give feedback, please use the other code.');
+
+  if (ctx.feedbackOnly && ['arrive', 'attend', 'checkin'].includes(action)) return bad(res, 'This session has finished, so check-in is closed. You can still give feedback.');
 
   try {
     // ── info ────────────────────────────────────────────────
@@ -493,7 +518,8 @@ module.exports = async function handler(req, res) {
         event: { id: ctx.mode === 'event' ? String(ctx.eventId) : null, name: ctx.name, date: ctx.date, location: ctx.location, org_name: orgName },
         site: (ctx.mode === 'event' && ctx.siteId) ? { name: ctx.siteName || 'Volunteer sign-in' } : null,   // on an event day the same code also offers general site volunteering
         questions,
-        checkin: (ciCfg && ciCfg.enabled) ? { form: publicForm(ciCfg.form) } : null,   // the Check in tab, with this session's form
+        checkin: (ciCfg && ciCfg.enabled && !ctx.feedbackOnly) ? { form: publicForm(ciCfg.form) } : null,   // the Check in tab, with this session's form
+        feedback_only: ctx.feedbackOnly ? true : undefined,   // the event has finished: feedback only, no check-in or volunteer sign-in
         choices: ctx.mode === 'choose' ? (ctx.choices || []) : undefined,   // today's sessions to tap between
         volunteer: await getVolSettings(ctx.orgId)
       });
