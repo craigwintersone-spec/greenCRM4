@@ -1,12 +1,13 @@
 // js/extensions/checkin-parse.js — turns a pasted or uploaded check-in form into questions (no AI needed for the usual layout)
 // A question is a title line, then its answers one per line. "*" at the end means required. "(Select all that apply)" means several answers.
 // "IF YOU'RE 25 OR UNDER ..." only shows for the age bands up to 25. A "how many under 16s" question adds to the attendance.
+// "[short answer]" under a question means a typing box. A long paragraph or a web link with no question mark is a notice: read, not answered.
 (function () {
   'use strict';
   function clean(s) { return String(s == null ? '' : s).replace(/\u00a0/g, ' ').replace(/[ \t]+/g, ' ').trim(); }
   function stripBullet(s) { return clean(s).replace(/^([\u2022\u25CF\u25CB\u2610\u2751\u2713\u2714\-\u2013\u2014\*]|\d{1,2}[.)])\s+/, ''); }
   function isTitleLine(l, first) {
-    return first || /\*\s*$/.test(l) || /\?\s*\*?\s*$/.test(l) || /select all that apply/i.test(l) || /^if you('?re| are| a)\b/i.test(l) || /\(e\.g\.?/i.test(l) || /^(enter|please|tell us|first part|postcode)\b/i.test(l);
+    return first || /\*\s*$/.test(l) || /\?\s*\*?\s*$/.test(l) || /(select|tick|choose|check|pick)\s+(all|any)\b/i.test(l) || /^if you('?re| are| a)\b/i.test(l) || /\(e\.g\.?/i.test(l) || /^(enter|please|tell us|first part|postcode)\b/i.test(l);
   }
   // "[short answer]", "(free text)", "Your answer" or a row of underscores under a question means "a box to type in", not an answer to pick
   var PLACEHOLDER = /^(?:[\[(]\s*(?:(?:short|long|free|open)[\s-]*)?(?:answer|text|text\s*box|response|your answer|type here|write here)\s*[\])]|(?:short|long|free|open)[\s-]*(?:answer|text|text\s*box|response)|your answer|type here|write here)\.?$|^[_.…\s-]{3,}$/i;
@@ -45,11 +46,17 @@
     qs.forEach(function (q) {
       var title = q.title, required = /\*\s*$/.test(title);
       title = title.replace(/\s*\*\s*$/, '');
-      var multi = /select all that apply/i.test(title);
-      title = title.replace(/\(?\s*select all that apply\s*\)?/i, '').replace(/\s+/g, ' ').trim();
+      var MULTI = /\(?\s*(?:please\s+)?(?:select|tick|choose|check|pick)\s+(?:all|any)(?:\s+that\s+appl(?:y|ies))?\s*\)?/i;   // "(Select all that apply)", "(tick any)"
+      var multi = MULTI.test(title);
+      title = title.replace(MULTI, '').replace(/\s+/g, ' ').trim();
       var hint = '', m = title.match(/\s*\(([^()]*)\)\s*$/);
       if (m && /^(e\.g|if |leave|please|optional)/i.test(m[1].trim())) { hint = m[1].trim(); title = title.slice(0, m.index).trim(); }
       var options = q.options.map(function (o) { return o.replace(/\s*\*\s*$/, ''); }).filter(Boolean), other = false;
+      // answers written on the question's own line: "Is this your first time? Yes / No"
+      if (!options.length) {
+        var inl = /^(.{6,}?\?)\s+(\S.*\s\/\s.*\S)$/.exec(title);
+        if (inl) { var parts = inl[2].split(/\s+\/\s+/).map(clean).filter(Boolean); if (parts.length >= 2 && parts.length <= 8 && parts.every(function (x) { return x.length <= 40; })) { title = inl[1].trim(); options = parts; } }
+      }
       options = options.filter(function (o) { if (/^other\s*:?\s*$/i.test(o)) { other = true; return false; } return true; });
       options = options.filter(function (o) { return !PLACEHOLDER.test(o); });   // a typing box, not a choice
       var item = { id: 'q' + (++n), label: title, kind: 'text', required: required, options: options, hint: hint };
@@ -60,6 +67,7 @@
       else if (/postcode/i.test(title) && !options.length) item.kind = 'postcode';
       else if (options.length) item.kind = multi ? 'multi' : 'single';
       else if (/^how many/i.test(title)) item.kind = 'number';
+      else if (!required && !/\?\s*$/.test(title) && (/(https?:\/\/|www\.)\S/i.test(title) || title.length > 160)) item.kind = 'info';   // a notice or a link: something to read, nothing to answer
       if (/book|today|this session|under\s*16|brought you|how many|location/i.test(title)) item.perVisit = true;
       out.push(item);
     });

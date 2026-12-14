@@ -3,6 +3,10 @@ Newest first. The Sentinel reads this every morning and logs what shipped in the
 
 ## 2026-12-14
 
+- **Check-in forms: longer questions, with a counter.** A question can be 600 characters (was 300, cut with no warning). The editor shows a live count, warns near the limit, and refuses to save wording that is too long, with a clear message; nothing is cut silently. The upload review flags any question over the limit before it is saved. (`js/extensions/checkin-forms.js` v4, `api/event-checkin.js`)
+- **Check-in forms: a "Notice or link" type.** Something to read with no answer, up to 1,000 characters: a welcome, a privacy note, a link to another form. Web addresses in notices, questions and hints are links people can tap. (`event.html`, `js/extensions/checkin-forms.js`, `api/event-checkin.js`)
+- **Check-in upload reader:** "(tick any)" means choose several; answers written on the question's line ("…? Yes / No") are read as answers; a long paragraph or a web link with no question mark becomes a notice. (`js/extensions/checkin-parse.js` v6)
+- **Fix: changing a question's type in the form editor now shows the right boxes** (the answers box did not appear when switching to "Choose one").
 - **Fix: "[short answer]" on an uploaded check-in form is a box to type in, not a button.** The upload reader treats "[short answer]", "(free text)", "Your answer" or a row of underscores under a question as a typing box. Forms already saved with it are put right when shown, with no re-upload. (`js/extensions/checkin-parse.js` v5, `api/event-checkin.js`)
 - **Fix: an old event QR code can no longer save to the wrong event.** An event's own code only works for that event on its own day. Scanned on another day it becomes today's session if one is on; with no session on, it takes feedback only for 7 days after the event, then shows "no session on today". A code scanned before its event's day says to scan again on the day. The permanent place code is unchanged. "Today" is now the UK's day, not UTC. (`api/event-checkin.js`, `event.html`)
 

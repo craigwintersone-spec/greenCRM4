@@ -10,8 +10,9 @@
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return (typeof escapeHTML === 'function') ? escapeHTML(String(s == null ? '' : s)) : String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var TXT = 'text-transform:none;letter-spacing:0';
-  var KIND = { single: 'Choose one', multi: 'Choose several', text: 'Short answer', number: 'Number', email: 'Email', postcode: 'Postcode', count: 'Number of under-16s' };
-  var EDIT_KINDS = ['single', 'multi', 'text', 'number', 'email', 'postcode'];
+  var KIND = { single: 'Choose one', multi: 'Choose several', text: 'Short answer', number: 'Number', email: 'Email', postcode: 'Postcode', count: 'Number of under-16s', info: 'Notice or link (no answer)' };
+  var Q_MAX = 600, INFO_MAX = 1000;   // how long a question, and a notice, can be
+  var EDIT_KINDS = ['single', 'multi', 'text', 'number', 'email', 'postcode', 'info'];
 
   // ── data ──
   function st() { return (typeof currentOrg !== 'undefined' && currentOrg && currentOrg.settings) || {}; }
@@ -65,7 +66,7 @@
   function parse(text) { var qs = (typeof vlParseCheckinText === 'function') ? vlParseCheckinText(text) : []; return qs.filter(function (q) { return q.role !== 'location'; }).length < 2 ? null : qs; }
   function reviewRows(qs) {
     return qs.filter(function (q) { return q.role !== 'location'; }).map(function (q) {
-      return '<div style="border-top:1px solid var(--border);padding:7px 0;display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--txt);' + TXT + '"><span>' + esc(q.label) + (q.required ? ' <b style="color:#C84545">*</b>' : '') + (q.showIf ? ' <i style="color:var(--txt3)">(only if ' + q.showIf.maxAge + ' or under)</i>' : '') + '</span><span style="color:var(--txt3);white-space:nowrap">' + esc(KIND[q.kind] || q.kind) + '</span></div>';
+      return '<div style="border-top:1px solid var(--border);padding:7px 0;display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--txt);' + TXT + '"><span>' + esc(q.label) + (q.required ? ' <b style="color:#C84545">*</b>' : '') + (q.showIf ? ' <i style="color:var(--txt3)">(only if ' + q.showIf.maxAge + ' or under)</i>' : '') + (String(q.label || '').length > (q.kind === 'info' ? INFO_MAX : Q_MAX) ? '<div style="color:#B91C1C;font-size:12px;margin-top:3px">Too long: ' + String(q.label).length + ' characters, and the limit is ' + (q.kind === 'info' ? INFO_MAX : Q_MAX) + '. The end will be cut off. Shorten it and upload again, or fix it with Edit after saving.</div>' : '') + '</span><span style="color:var(--txt3);white-space:nowrap">' + esc(KIND[q.kind] || q.kind) + '</span></div>';
     }).join('');
   }
   var BTN = 'border:1px solid var(--border);background:#fff;border-radius:10px;padding:11px 14px;text-align:left;width:100%;cursor:pointer;font-family:inherit;font-size:14px;color:var(--txt);margin-bottom:8px;display:block';
@@ -185,7 +186,7 @@
       var el = document.querySelector('.vlce-q[data-id="' + q.id + '"]'); if (!el) return;
       q.label = el.querySelector('.vlce-label').value;
       var k = el.querySelector('.vlce-kind'); if (k) q.kind = k.value;
-      q.required = !!el.querySelector('.vlce-req').checked;
+      var rq = el.querySelector('.vlce-req'); q.required = q.kind === 'info' ? false : !!(rq && rq.checked);
       var o = el.querySelector('.vlce-opts'); if (o) q.options = o.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
       var ot = el.querySelector('.vlce-other'); if (ot) q.other = !!ot.checked;
     });
@@ -197,11 +198,12 @@
       '<div style="max-height:420px;overflow:auto;padding-right:4px">' + shown.map(function (q, i) {
         var fixedKind = q.kind === 'count' || q.role === 'email' || q.role === 'people', hasOpts = q.kind === 'single' || q.kind === 'multi' || q.kind === 'count';
         return '<div class="vlce-q" data-id="' + esc(q.id) + '" style="border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:8px;background:#fff">' +
-          '<input class="vlce-label" value="' + esc(q.label) + '" maxlength="300" placeholder="The question" style="font-weight:600;font-size:14px;margin-bottom:6px"/>' +
+          '<textarea class="vlce-label" maxlength="' + (q.kind === 'info' ? INFO_MAX : Q_MAX) + '" oninput="vlceCount(this)" placeholder="' + (q.kind === 'info' ? 'The words people will read. A web address becomes a link they can tap.' : 'The question') + '" style="font-weight:600;font-size:14px;margin-bottom:2px;min-height:' + (String(q.label || '').length > 90 ? 96 : 44) + 'px">' + esc(q.label) + '</textarea>' +
+          '<div class="vlce-count" style="font-size:11px;margin:0 0 6px;text-align:right;' + TXT + '">' + countText(String(q.label || '').length, q.kind === 'info' ? INFO_MAX : Q_MAX) + '</div>' +
           '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--txt2);' + TXT + '">' +
             (fixedKind ? '<span style="padding:2px 8px;background:var(--bg);border-radius:6px">' + esc(KIND[q.kind] || q.kind) + (q.kind === 'count' ? ' &middot; counts towards attendance' : '') + '</span>' :
-              '<select class="vlce-kind" style="width:auto;font-size:12px;padding:3px 6px">' + EDIT_KINDS.map(function (k) { return '<option value="' + k + '"' + (k === q.kind ? ' selected' : '') + '>' + KIND[k] + '</option>'; }).join('') + '</select>') +
-            '<span style="display:inline-flex;align-items:center;gap:5px"><input type="checkbox" class="vlce-req" ' + (q.required ? 'checked' : '') + ' style="width:15px;height:15px;margin:0"/> Required</span>' +
+              '<select class="vlce-kind" onchange="vlceKind()" style="width:auto;font-size:12px;padding:3px 6px">' + EDIT_KINDS.map(function (k) { return '<option value="' + k + '"' + (k === q.kind ? ' selected' : '') + '>' + KIND[k] + '</option>'; }).join('') + '</select>') +
+            (q.kind === 'info' ? '' : '<span style="display:inline-flex;align-items:center;gap:5px"><input type="checkbox" class="vlce-req" ' + (q.required ? 'checked' : '') + ' style="width:15px;height:15px;margin:0"/> Required</span>') +
             ((q.kind === 'single' || q.kind === 'multi') ? '<span style="display:inline-flex;align-items:center;gap:5px"><input type="checkbox" class="vlce-other" ' + (q.other ? 'checked' : '') + ' style="width:15px;height:15px;margin:0"/> Allow \u201cOther\u201d</span>' : '') +
             '<span style="margin-left:auto;white-space:nowrap"><a href="#" onclick="vlceMove(\'' + esc(q.id) + '\',-1);return false" title="Move up" style="text-decoration:none">&uarr;</a> <a href="#" onclick="vlceMove(\'' + esc(q.id) + '\',1);return false" title="Move down" style="text-decoration:none">&darr;</a> <a href="#" onclick="vlceRemove(\'' + esc(q.id) + '\');return false" title="Remove this question" style="text-decoration:none;color:#B91C1C">&times;</a></span></div>' +
           (hasOpts ? '<textarea class="vlce-opts" ' + (q.kind === 'count' ? 'readonly' : '') + ' placeholder="One answer per line" style="min-height:' + Math.max(54, Math.min(150, (q.options || []).length * 22 + 14)) + 'px;font-size:13px;margin-top:6px">' + esc((q.options || []).join('\n')) + '</textarea>' : '') +
@@ -211,6 +213,15 @@
       '<div style="margin:6px 0 10px"><a href="#" onclick="vlceAdd();return false" style="font-size:13px">+ Add a question</a></div><div id="vlce-err" style="font-size:12px;color:#B91C1C;min-height:16px"></div>' +
       '<div class="modal-footer"><button class="btn btn-ghost" onclick="setCloseModal()">Cancel</button><button class="btn btn-p" id="vlce-go" onclick="vlceSave()">Save form</button></div>';
   }
+  function countText(n, max) {
+    var left = max - n, col = left <= 0 ? '#B91C1C' : left <= 60 ? '#B45309' : 'var(--txt3)';
+    return '<span style="color:' + col + '">' + n + ' of ' + max + ' characters' + (left <= 0 ? ' \u00b7 that\u2019s the limit, so nothing more will fit' : left <= 60 ? ' \u00b7 ' + left + ' left' : '') + '</span>';
+  }
+  window.vlceCount = function (el) { var c = el.parentNode.querySelector('.vlce-count'); if (c) c.innerHTML = countText(el.value.length, +el.getAttribute('maxlength') || Q_MAX); };
+  window.vlceKind = function () {     // the type changed: show the right boxes for it (answers for a choice, none for a notice)
+    edSync(); ED.qs.forEach(function (q) { if (q.kind === 'info') { q.required = false; q.options = []; delete q.other; } });
+    edRedraw();   // wording is never cut here: Save says so if it is too long for the new type
+  };
   window.vlciEdit = function (id) {
     var f = formById(id); if (!f) return;
     ED = { id: id, name: f.name, std: id === 'standard', qs: JSON.parse(JSON.stringify(f.questions || [])) };
@@ -228,6 +239,8 @@
     for (var i = 0; i < asked.length; i++) {
       var q = asked[i]; q.label = String(q.label || '').replace(/\s+/g, ' ').trim();
       if (!q.label) { err.textContent = 'Every question needs some wording.'; return; }
+      var mx = q.kind === 'info' ? INFO_MAX : Q_MAX;
+      if (q.label.length > mx) { err.textContent = '\u201c' + q.label.slice(0, 50) + '\u2026\u201d is ' + q.label.length + ' characters. The limit is ' + mx + ', so please shorten it' + (q.kind === 'info' ? '.' : ', or change its type to \u201cNotice or link\u201d.'); return; }
       if ((q.kind === 'single' || q.kind === 'multi') && (q.options || []).length < 2) { err.textContent = '\u201c' + q.label.slice(0, 50) + '\u201d needs at least two answers.'; return; }
     }
     btn.disabled = true; btn.textContent = 'Saving\u2026';

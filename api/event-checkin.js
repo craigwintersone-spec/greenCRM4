@@ -170,7 +170,7 @@ async function getOrgName(orgId) {
 }
 
 // ── participant check-in (attendance) and volunteering interest ──────────────
-// A check-in form is a list of questions: { id, label, kind: single|multi|text|number|email|postcode|count, required, options, other, showIf:{q,maxAge}, role }.
+// A check-in form is a list of questions: { id, label, kind: single|multi|text|number|email|postcode|count|info (a notice, no answer), required, options, other, showIf:{q,maxAge}, role }.
 // Roles: location (the event's own location is used, never asked), people (how many are being checked in), extra_people (under-16s with you), email (kept apart from the answers).
 const CI_STANDARD = org => ({ id: 'standard', name: 'Standard check-in', questions: [
   { id: 'first', label: 'Is this your first time with ' + (org || 'us') + '?', kind: 'single', required: true, options: ['Yes', 'No'] },
@@ -218,7 +218,7 @@ function ciTidy(form) {
   }) });
 }
 const publicForm = f => ({ id: f.id, name: f.name, questions: (f.questions || []).filter(q => q && q.role !== 'location').map(q => ({
-  id: String(q.id), label: String(q.label || '').slice(0, 300), kind: q.kind || 'text', required: !!q.required, options: Array.isArray(q.options) ? q.options.map(o => String(o).slice(0, 120)).slice(0, 20) : [],
+  id: String(q.id), label: String(q.label || '').slice(0, q.kind === 'info' ? 1000 : 600), kind: q.kind || 'text', required: !!q.required, options: Array.isArray(q.options) ? q.options.map(o => String(o).slice(0, 120)).slice(0, 20) : [],
   other: !!q.other, hint: q.hint ? String(q.hint).slice(0, 300) : '', role: q.role || '', showIf: q.showIf || null, perVisit: !!q.perVisit })) });
 // "Keep me updated": name and email go to the organisation's Contacts as a mailing-list entry, never into the answers
 async function saveOptin(ctx, o) {
@@ -241,6 +241,7 @@ function ciValidate(form, answers) {
   const val = (q) => answers ? answers[q.id] : undefined;
   for (const q of qs) {
     if (q.showIf && byId[q.showIf.q]) { const a = val(byId[q.showIf.q]), mx = ciMaxAge(a); if (!(mx != null && mx <= q.showIf.maxAge)) continue; }   // e.g. "if you are 25 or under"
+    if (q.kind === 'info') continue;   // a notice: something to read, never an answer
     let v = val(q); const empty = v == null || v === '' || (Array.isArray(v) && !v.length);
     if (empty) { if (q.required) return { error: 'Please answer: ' + String(q.label).slice(0, 90) }; continue; }
     const opts = Array.isArray(q.options) ? q.options : [];
